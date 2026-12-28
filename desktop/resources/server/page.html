@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warcraft server</title>
+<style>
+:root { --gold: #fcd211; --edge: #7c6a3a; --panel: #14161c; --text: #e8e4d8; --dim: #a29c8a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #08090c; color: var(--text); font: 16px/1.45 Georgia, "Times New Roman", serif; }
+main { max-width: 860px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+h1, h2 { color: var(--gold); font-weight: normal; margin: 0 0 8px; }
+h1 { font-size: 1.5rem; } h2 { font-size: 1.1rem; }
+section { background: var(--panel); border: 2px solid var(--edge); border-radius: 6px; padding: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #2a2c33; }
+.row:first-of-type { border-top: 0; }
+.grow { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.dim { color: var(--dim); font-size: .9rem; }
+button, select { font: inherit; min-height: 44px; padding: 6px 16px; border-radius: 4px; border: 1px solid var(--edge); background: #0d1b4a; color: var(--gold); max-width: 100%; }
+button { cursor: pointer; } button:hover:enabled { background: #162970; } button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.bad { background: #4a0d0d; } .bad:hover:enabled { background: #701616; }
+#said { min-height: 1.5em; color: var(--gold); }
+.log { height: 260px; overflow-y: auto; overflow-wrap: anywhere; overscroll-behavior: contain; background: #0b0c10; border: 1px solid #2a2c33; border-radius: 4px; padding: 8px 10px; font-size: .95rem; }
+.log b { color: var(--gold); font-weight: normal; } .log .server b { color: #7fb4ff; }
+.two { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+form { display: flex; gap: 8px; margin-top: 10px; }
+input { flex: 1; min-width: 0; font: inherit; min-height: 44px; padding: 6px 10px; border-radius: 4px; border: 1px solid var(--edge); background: #0b0c10; color: var(--text); }
+input:focus-visible, .log:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+<section><h1 id="game">Server</h1><div id="now">…</div><div id="said" role="status"></div>
+<div class="row"><button id="start">Start the match</button><button id="save">Save now</button><button id="lobby">Back to the lobby</button><button id="stop" class="bad">Stop the server</button></div></section>
+<section><h2>Players</h2><div id="players"></div></section>
+<div class="two">
+<section><h2>Chat</h2><div id="chat" class="log" tabindex="0" role="log" aria-label="Chat"></div>
+<form id="say"><input id="text" maxlength="200" autocomplete="off" placeholder="Write to everybody" aria-label="Write to everybody"><button>Send</button></form></section>
+<section><h2>What happened</h2><div id="events" class="log" tabindex="0" role="log" aria-label="What happened"></div></section>
+</div>
+<section><h2>Map</h2><div class="row"><select id="map" class="grow" aria-label="Map"></select><button id="new">Use this map</button></div></section>
+<section><h2>Saves</h2><div id="saves"></div></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const played = s => Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0');
+const words = { waiting: 'not ready', ready: 'ready', playing: 'playing', away: 'away, can come back', left: 'left' };
+let state = null, drawn = {};
+// a part is drawn again only when it changed, so that a button does not vanish under the finger
+function changed(name, value) { const text = JSON.stringify(value); if (drawn[name] === text) return false; drawn[name] = text; return true; }
+async function send(command, values, question) {
+  if (question && !confirm(question)) return;
+  try {
+    const r = await fetch('/api/' + command, { method: 'POST', headers: { 'X-Server': '1' }, body: new URLSearchParams(values || {}) });
+    $('said').textContent = await r.text(); refresh(); return r.ok;
+  } catch (e) { $('said').textContent = 'The server does not answer.'; return false; }
+}
+// follows the newest line, unless somebody has scrolled up to read
+function log(box, lines) {
+  const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 30, top = box.scrollTop;
+  box.replaceChildren(...lines); box.scrollTop = atEnd ? box.scrollHeight : top;
+}
+const running = () => state && state.phase === 'match' ? 'A match is running. It will be saved and ended for everybody. ' : '';
+function show(s) {
+  state = s;
+  $('game').textContent = s.game;
+  const what = { starting: 'Opening the lobby…', lobby: 'The lobby is open', match: 'A match is running', stopped: 'The game does not start, choose a match below' }[s.phase];
+  $('now').textContent = what + ' · ' + s.mapName + (s.phase !== 'match' ? '' : ' · ' + played(s.seconds) + ' played') + (s.fromLabel ? ' · going on from ' + s.fromLabel : '');
+  $('save').disabled = $('lobby').disabled = s.phase !== 'match';
+  $('start').disabled = s.phase !== 'lobby' || !s.players.length || s.players.some(p => p.state !== 'ready');
+  if (changed('players', [s.players, s.phase])) {
+    $('players').replaceChildren(...(s.players.length ? s.players.map(p => {
+      const row = make('div', undefined, 'row'); row.append(make('span', (p.slot + 1) + '. ' + p.name, 'grow'), make('span', words[p.state] || p.state, 'dim'));
+      if (s.phase === 'lobby') { const b = make('button', 'Kick', 'bad'); b.onclick = () => send('kick', { slot: p.slot }, 'Kick ' + p.name + '?'); row.append(b); }
+      return row; }) : [make('div', 'Nobody is here.', 'dim')]));
+  }
+  if (changed('maps', [s.maps, s.map])) {
+    const groups = new Map();
+    for (const m of s.maps) {
+      const at = m.lastIndexOf('/'), folder = at < 0 ? 'Maps' : m.slice(0, at);
+      if (!groups.has(folder)) { const g = make('optgroup'); g.label = folder; groups.set(folder, g); }
+      const o = make('option', m.slice(at + 1)); o.value = m; o.selected = m === s.map; groups.get(folder).append(o);
+    }
+    $('map').replaceChildren(...groups.values());
+  }
+  if (changed('saves', [s.saves, s.from])) {
+    $('saves').replaceChildren(...(s.saves.length ? s.saves.map(v => {
+      const row = make('div', undefined, 'row'), text = make('div', undefined, 'grow');
+      text.append(make('div', new Date(v.time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + ' · ' + played(v.seconds) + ' played'),
+        make('div', [v.players, v.map].filter(Boolean).join(' · '), 'dim'));
+      const b = make('button', v.id === s.from ? 'Chosen' : 'Load'); b.disabled = !v.readable || v.id === s.from;
+      b.onclick = () => send('load', { id: v.id }, running() + 'Load this save?'); row.append(text, b); return row; }) : [make('div', 'No saves yet.', 'dim')]));
+  }
+  if (changed('chat', s.chat)) log($('chat'), s.chat.length ? s.chat.map(c => {
+    const line = make('div', undefined, c.name === 'Server' ? 'server' : ''); line.append(make('span', c.time + ' ', 'dim'), make('b', c.name + ': '), c.text); return line; })
+    : [make('div', 'Nobody has said anything yet.', 'dim')]);
+  if (changed('events', s.events)) log($('events'), s.events.map(e => make('div', e, 'dim')));
+}
+async function refresh() {
+  try { const r = await fetch('/api/state'); if (r.ok) show(await r.json()); }
+  catch (e) { $('now').textContent = 'The server does not answer.'; $('save').disabled = $('lobby').disabled = $('start').disabled = true; }
+}
+$('say').onsubmit = async e => {
+  e.preventDefault(); const text = $('text').value.trim();
+  if (text && await send('say', { text })) { $('text').value = ''; $('chat').scrollTop = $('chat').scrollHeight; }
+};
+$('save').onclick = () => send('save');
+$('new').onclick = () => send('new', { map: $('map').value }, state && state.phase === 'match' && running() + 'Everybody comes back to the lobby. Change the map?');
+$('start').onclick = () => send('start');
+$('lobby').onclick = () => send('lobby', {}, 'Save the match and bring everybody back to the lobby?');
+$('stop').onclick = () => send('stop', {}, running() + 'Stop the server? Only its computer can start it again.');
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>

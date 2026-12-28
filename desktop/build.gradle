@@ -12,7 +12,7 @@ java {
 sourceSets.main.java.srcDirs = [ "src/" ]
 sourceSets.test.java.srcDirs = [ "test/" ]
 // The launcher shares its texts with the Android launcher.
-sourceSets.main.resources.srcDirs = [ "../android/res/values" ]
+sourceSets.main.resources.srcDirs = [ "../android/res/values", "resources/" ]
 // Its translations are read over them, under the folder of their language.
 processResources {
     ["values-de", "values-es", "values-es-rMX", "values-fr", "values-it", "values-ko", "values-pl", "values-pt-rBR",
