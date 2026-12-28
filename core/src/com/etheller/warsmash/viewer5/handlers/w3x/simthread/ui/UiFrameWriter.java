@@ -892,7 +892,7 @@ public final class UiFrameWriter {
 		if (inventory == null) {
 			final CAbilityNeutralBuilding neutralBuildingData = unit.getNeutralBuildingData();
 			if (neutralBuildingData != null) {
-				final CUnit selectedPlayerUnit = neutralBuildingData.getSelectedPlayerUnit(local);
+				final CUnit selectedPlayerUnit = CAbilityNeutralBuilding.patronOf(unit, local);
 				if (selectedPlayerUnit != null) {
 					inventory = selectedPlayerUnit.getInventoryData();
 					enabled = false;

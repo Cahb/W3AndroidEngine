@@ -747,19 +747,16 @@ final class ArenaShopWindow implements Disposable {
 	}
 
 	/**
-	 * Whether the player can hire from this building now, by the rule the sell ability applies to the order: the
-	 * player owns it, or one of the player's units is its patron (in its activation radius and of a kind it serves).
+	 * Whether the player can hire from this building now, by the rule the sell ability applies to the order: one
+	 * of the player's units is its patron (in its activation radius and of a kind it serves).
 	 * A seller without the neutral building ability serves only its owner and the owner's allies.
 	 */
 	static boolean sellsToPlayer(final CSimulation game, final CUnit shop, final int player) {
 		if (shop.isDead() || shop.isHidden()) {
 			return false;
 		}
-		if (shop.getPlayerIndex() == player) {
-			return true;
-		}
 		if (shop.getNeutralBuildingData() == null) {
-			return shop.isUnitAlly(game.getPlayer(player));
+			return (shop.getPlayerIndex() == player) || shop.isUnitAlly(game.getPlayer(player));
 		}
 		return CAbilityNeutralBuilding.hasPatron(shop, player);
 	}

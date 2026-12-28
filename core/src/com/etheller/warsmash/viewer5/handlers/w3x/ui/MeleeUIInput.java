@@ -1942,8 +1942,7 @@ final class MeleeUIInput {
 		if (isControlledByLocalPlayer(unit)) {
 			return true;
 		}
-		final CAbilityNeutralBuilding shop = unit.getNeutralBuildingData();
-		return (shop != null) && (shop.getSelectedPlayerUnit(this.ui.war3MapViewer.getLocalPlayerIndex()) != null);
+		return CAbilityNeutralBuilding.patronOf(unit, this.ui.war3MapViewer.getLocalPlayerIndex()) != null;
 	}
 
 	/**

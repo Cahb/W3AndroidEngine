@@ -29,6 +29,7 @@ import com.etheller.warsmash.viewer5.handlers.w3x.simulation.CUnitClassification
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.CUnitType;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.CWorldCollision;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.CAbility;
+import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.CAbilityMove;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.inventory.CAbilityInventory;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.behaviors.CBehavior;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.behaviors.CBehaviorStop;
@@ -118,8 +119,31 @@ class NeutralBuildingBuyerTest {
 	}
 
 	private boolean buyerControlsShop() {
-		return (Boolean) TestObjects.call(new CPlayerUnitOrderExecutor(this.game, BUYER), "sharedControl",
-				new Class<?>[] { CUnit.class }, this.shop);
+		return shopTakes(BUYER, this.neutralBuilding.getHandleId());
+	}
+
+	private boolean shopTakes(final int player, final int abilityHandleId) {
+		return (Boolean) TestObjects.call(new CPlayerUnitOrderExecutor(this.game, player), "takesOrder",
+				new Class<?>[] { CUnit.class, int.class }, this.shop, abilityHandleId);
+	}
+
+	/** A shop that can sail or stop does so for its owner only; stop and hold position come without an ability. */
+	@Test
+	void aBuyerDoesNotCommandTheShop() {
+		final CAbilityMove move = new CAbilityMove(9);
+		this.shop.add(this.game, move);
+		assertTrue(shopTakes(BUYER, this.neutralBuilding.getHandleId()));
+		assertFalse(shopTakes(BUYER, move.getHandleId()));
+		assertFalse(shopTakes(BUYER, 0));
+		assertTrue(shopTakes(SHOP_OWNER, move.getHandleId()));
+		assertTrue(shopTakes(SHOP_OWNER, 0));
+	}
+
+	/** Its owner needs a unit beside it as well. */
+	@Test
+	void theOwnerNeedsAUnitBesideTheShop() {
+		assertTrue(CAbilityNeutralBuilding.hasPatron(this.shop, BUYER));
+		assertFalse(CAbilityNeutralBuilding.hasPatron(this.shop, SHOP_OWNER));
 	}
 
 	/** The buyer is no buyer from the change on, is one again once it is undone, and is let go of at the next poll. */

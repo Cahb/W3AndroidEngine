@@ -9,6 +9,7 @@ import com.etheller.warsmash.viewer5.handlers.w3x.simulation.CSimulation;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.CUnit;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.CUnitEnumFunction;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.CWidget;
+import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.CAbility;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.CAbilityCategory;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.CAbilityVisitor;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.generic.AbstractGenericAliasedAbility;
@@ -202,7 +203,7 @@ public class CAbilityNeutralBuilding extends AbstractGenericAliasedAbility {
 	}
 
 	private boolean canSelectUnit(final CSimulation game, final CUnit shop, final CUnit unit) {
-		if ((unit == null) || !shop.canReach(unit, this.activationRadius) || !isUsablePatron(unit)
+		if ((unit == null) || (unit == shop) || !shop.canReach(unit, this.activationRadius) || !isUsablePatron(unit)
 				|| (this.onlySelectAllies && !unit.isUnitAlly(game.getPlayer(shop.getPlayerIndex())))) {
 			return false;
 		}
@@ -358,15 +359,33 @@ public class CAbilityNeutralBuilding extends AbstractGenericAliasedAbility {
 	}
 
 	/**
-	 * Other players can only buy from a neutral building while one of their units is near it; the owner of a
-	 * shop does not need one.
+	 * A shop with a neutral building ability sells only while a unit of the buyer is near it, to its owner too: Bloody
+	 * Pirates gives each player a captain shop of their own and ends the choice by removing the unit beside it.
 	 */
 	public static boolean hasPatron(final CUnit shop, final int playerIndex) {
-		if (playerIndex == shop.getPlayerIndex()) {
-			return true;
+		return (shop.getNeutralBuildingData() == null) || (patronOf(shop, playerIndex) != null);
+	}
+
+	/**
+	 * Whom the shop sells to. A shop can have several of these abilities, as "Shop Purchase Item" for units with an
+	 * inventory and "Select Unit" for any unit: the first that has found a unit of the player names the buyer.
+	 */
+	public static CUnit patronOf(final CUnit shop, final int playerIndex) {
+		for (final CAbility ability : shop.getAbilities()) {
+			if (ability instanceof CAbilityNeutralBuilding) {
+				final CUnit patron = ((CAbilityNeutralBuilding) ability).getPatron(playerIndex);
+				if (patron != null) {
+					return patron;
+				}
+			}
 		}
-		final CAbilityNeutralBuilding neutralBuildingData = shop.getNeutralBuildingData();
-		return (neutralBuildingData == null) || (neutralBuildingData.getPatron(playerIndex) != null);
+		return null;
+	}
+
+	/** What a shop does for a player who does not control it. Its other abilities stay its owner's: a ship may sail. */
+	public static boolean servesPatrons(final CAbility ability) {
+		return (ability instanceof CAbilityNeutralBuilding) || (ability instanceof CAbilitySellItems)
+				|| (ability instanceof CAbilitySellUnits) || (ability instanceof CAbilityAwakenHero);
 	}
 
 	private void selectUnit(final CSimulation game, final CUnit enumUnit, final int playerIndex) {
