@@ -192,6 +192,24 @@ class ItemsMovedTest {
 		game.close();
 	}
 
+	/** A staff lists the bonus it gives before its spell: using it still casts the spell. */
+	@Test
+	void anItemIsUsedPastTheBonusesItListsFirst() throws IOException {
+		final ContinuedGame game = new ContinuedGame(new Packs());
+		game.playTo(2);
+		final CUnit hero = game.place("Xh01", 0, 600, 600);
+		final CItem staff = item(game, "xi01");
+		assertTrue(flag(game.call("UnitAddItem", hero, staff)));
+		hero.getInventoryData().addItemAbility(game.game, hero, staff, War3ID.fromString("AIhe"));
+		assertEquals(2, hero.getInventoryData().getItemAbilities(staff).size());
+		hero.setLife(game.game, 100);
+		game.game.getDefaultPlayerUnitOrderExecutor(0).issueImmediateOrder(hero.getHandleId(),
+				hero.getInventoryData().getHandleId(), OrderIds.itemuse00, false);
+		game.playTo(game.game.getGameTurnTick() + 2);
+		assertTrue(hero.getLife() >= 250);
+		game.close();
+	}
+
 	/** Without the use of items a power up is carried like any other, so that a full inventory has no room for it. */
 	@Test
 	void aFullInventoryThatUsesNoItemsHasNoRoomForAPowerUp() throws IOException {
