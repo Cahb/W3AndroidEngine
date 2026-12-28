@@ -100,7 +100,7 @@ final class CUnitVisibility {
 			}
 			return false;
 		}
-		if (targetsAllowed.containsAll(self.targetedAs) || (!targetsAllowed.contains(CTargetType.GROUND)
+		if (CTargetType.namesAllKinds(targetsAllowed, self.targetedAs) || (!targetsAllowed.contains(CTargetType.GROUND)
 				&& !targetsAllowed.contains(CTargetType.STRUCTURE) && !targetsAllowed.contains(CTargetType.AIR))) {
 			final int sourcePlayerIndex = source.getPlayerIndex();
 			final CPlayer sourcePlayer = simulation.getPlayer(sourcePlayerIndex);
