@@ -72,12 +72,13 @@ public class SellStockState {
 	}
 
 	/**
-	 * Stock set by a script (AddItemToStock, AddUnitToStock) is available at once.
+	 * Stock set by a script (AddItemToStock, AddUnitToStock) is available at once, also more than the maximum, which
+	 * only ends the refill: maps give 1 of a maximum of 0 for something that can be bought once.
 	 */
 	public void setStock(final int stock, final int maxStock) {
 		this.started = true;
 		this.maxStock = maxStock;
-		this.stock = Math.min(stock, maxStock);
+		this.stock = stock;
 		this.nextStockReplenishGameTurnTick = -1;
 		this.version++;
 	}
@@ -115,7 +116,7 @@ public class SellStockState {
 
 	/** Gives back stock reserved with chargeStock when the sale did not go through. */
 	public void restoreStock(final int count) {
-		this.stock = Math.min(this.stock + count, this.maxStock);
+		this.stock += count;
 		this.version++;
 	}
 

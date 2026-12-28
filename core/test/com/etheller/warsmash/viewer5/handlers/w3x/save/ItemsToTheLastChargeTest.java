@@ -576,7 +576,7 @@ class ItemsToTheLastChargeTest {
 		assertEquals(100, restocked.get(1) - restocked.get(0));
 		assertEquals(100, restocked.get(2) - restocked.get(1));
 		// Counts as far as a script may go, and types there are none of.
-		for (final int[] count : new int[][] { { -1, 3, -1 }, { Integer.MIN_VALUE, 3, Integer.MIN_VALUE }, { 5, 3, 3 }, { 5, -1, -1 },
+		for (final int[] count : new int[][] { { -1, 3, -1 }, { Integer.MIN_VALUE, 3, Integer.MIN_VALUE }, { 5, 3, 5 }, { 5, -1, 5 },
 				{ Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE } }) {
 			game.call("AddItemToStock", shop, item, count[0], count[1]);
 			assertEquals(count[2], stock(game, shop));
