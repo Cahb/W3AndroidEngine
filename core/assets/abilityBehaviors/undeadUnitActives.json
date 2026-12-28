@@ -688,41 +688,23 @@
 		},
 		"reuseCallbacks": {
 			"checkValidTarget": {
-				"type": "and",
+				"type": "or",
 				"conditions": [{
-					"type": "or",
-					"conditions": [{
-						"type": "i!=0",
-						"value": {
-							"type": "getAbilityDataAsInteger",
-							"dataField": "C"
+					"type": "not",
+					"condition": {
+						"type": "isUnitMaxHp",
+						"unit": {
+							"type": "getMatchingUnit"
 						}
-					},{
-						"type": "not",
-						"condition": {
-							"type": "isUnitMaxHp",
-							"unit": {
-								"type": "getMatchingUnit"
-							}
-						}
-					}]
+					}
 				},{
-					"type": "or",
-					"conditions": [{
-						"type": "i!=0",
-						"value": {
-							"type": "getAbilityDataAsInteger",
-							"dataField": "D"
+					"type": "not",
+					"condition": {
+						"type": "isUnitMaxMp",
+						"unit": {
+							"type": "getMatchingUnit"
 						}
-					},{
-						"type": "not",
-						"condition": {
-							"type": "isUnitMaxMp",
-							"unit": {
-								"type": "getMatchingUnit"
-							}
-						}
-					}]
+					}
 				}]
 			}
 		}
