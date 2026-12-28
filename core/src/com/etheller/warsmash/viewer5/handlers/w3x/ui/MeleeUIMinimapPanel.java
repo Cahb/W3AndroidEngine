@@ -764,7 +764,7 @@ final class MeleeUIMinimapPanel {
 
 	/**
 	 * Measured on 1.29: PingMinimap shows the model's stand, the ring with its arrows drawn in as notches, in the ping
-	 * colour; PingMinimapEx keeps the arrows orbiting wide around the ring, as its birth does.
+	 * colour; PingMinimapEx begins with the birth, the arrows wide around the ring.
 	 */
 	public void pingMinimap(final float x, final float y, final float duration) {
 		final int[] color = pingColor();
@@ -774,7 +774,8 @@ final class MeleeUIMinimapPanel {
 
 	public void pingMinimap(final float x, final float y, final float duration, final int red, final int green,
 			final int blue, final boolean extraEffects) {
-		pingMinimap(x, y, duration, red, green, blue, MINIMAP_PING_BIRTH, MINIMAP_PING_BIRTH, MINIMAP_PING_DEATH);
+		// The arrows come in once and then turn at the ring; the birth played over and over sent them out again.
+		pingMinimap(x, y, duration, red, green, blue, MINIMAP_PING_BIRTH, MINIMAP_PING_STAND, MINIMAP_PING_DEATH);
 	}
 
 	private void pingMinimap(final float x, final float y, final float duration, final int red, final int green,
