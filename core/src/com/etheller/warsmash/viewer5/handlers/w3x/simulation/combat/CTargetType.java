@@ -4,6 +4,7 @@ import java.util.Locale;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import com.etheller.interpreter.ast.util.CHandle;
 
@@ -48,6 +49,29 @@ public enum CTargetType implements CHandle {
 	;
 
 	public final static CTargetType[] VALUES = values();
+
+	/**
+	 * Whether the allowed targets name every kind of thing a unit is targeted as, as "ground" or "structure". A map can
+	 * list there what the unit is as well ("ancient,ground,hero,mechanical"); that is weighed on its own, from the unit
+	 * itself, and refuses nothing here: "ground,structure" takes a ship that is targeted as a ground unit and a hero.
+	 */
+	public static boolean namesAllKinds(final Set<CTargetType> targetsAllowed, final Set<CTargetType> targetedAs) {
+		if (targetsAllowed.containsAll(targetedAs)) {
+			return true;
+		}
+		// Asked for every unit a fight looks at: going through the set itself would make an iterator each time.
+		for (final CTargetType type : VALUES) {
+			if (targetedAs.contains(type) && !targetsAllowed.contains(type) && !type.isWhatAUnitIs()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private boolean isWhatAUnitIs() {
+		return (this == HERO) || (this == NONHERO) || (this == MECHANICAL) || (this == ORGANIC) || (this == ANCIENT)
+				|| (this == NONANCIENT);
+	}
 
 	public static CTargetType parseTargetType(final String targetTypeString) {
 		if (targetTypeString == null) {
