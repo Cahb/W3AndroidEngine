@@ -12,6 +12,9 @@ import com.badlogic.gdx.math.Intersector;
 import com.badlogic.gdx.math.collision.Ray;
 import com.etheller.warsmash.viewer5.PickReach;
 import com.badlogic.gdx.math.Vector3;
+import com.etheller.warsmash.viewer5.Camera;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.math.Rectangle;
 import com.etheller.warsmash.util.Log;
 import com.etheller.warsmash.util.RenderMathUtils;
 import com.etheller.warsmash.viewer5.PathSolver;
@@ -518,14 +521,23 @@ final class MapViewerSelection {
 		War3MapViewer.gdxRayHeap.direction.nor();// needed for libgdx
 	}
 
+	/**
+	 * Of two points in camera space, whether the one at depth z lies nearer to the eye: the camera looks along negative
+	 * z, so what is in front of it has a negative z and the nearer point the larger one.
+	 */
+	static boolean isNearer(final float z, final float otherZ) {
+		return z > otherZ;
+	}
+
 	/** @param widgets all of them, or those the ray can reach, in the same order */
 	private static RenderWidget rayPickUnit(final War3MapViewer viewer, final float x, final float y,
 			final CWidgetFilterFunction filter, final List<RenderWidget> widgets) {
 		setPickRay(viewer, x, y);
 
 		RenderWidget entity = null;
-		RenderWidget tree = null;
-		float treeDepth = Float.MAX_VALUE;
+		// a tree or a circle of power, picked when nothing else is hit
+		RenderWidget lastResort = null;
+		float lastResortDepth = -Float.MAX_VALUE;
 		War3MapViewer.intersectionHeap2.set(War3MapViewer.rayHeap[3], War3MapViewer.rayHeap[4],
 				War3MapViewer.rayHeap[5]);
 		final PresentationClock clock = viewer.getPresentation();
@@ -542,9 +554,23 @@ final class MapViewerSelection {
 						&& (War3MapViewer.intersectionHeap.z > viewer.terrain.getGroundHeight(
 								War3MapViewer.intersectionHeap.x, War3MapViewer.intersectionHeap.y))) {
 					viewer.worldScene.camera.worldToCamera(War3MapViewer.intersectionHeap, War3MapViewer.intersectionHeap);
-					if (War3MapViewer.intersectionHeap.z < treeDepth) {
-						tree = unit;
-						treeDepth = War3MapViewer.intersectionHeap.z;
+					if (isNearer(War3MapViewer.intersectionHeap.z, lastResortDepth)) {
+						lastResort = unit;
+						lastResortDepth = War3MapViewer.intersectionHeap.z;
+					}
+				}
+				continue;
+			}
+			if (unit.isIntersectedOnMeshAlways() && instance.isClickedByShapesOnly()) {
+				// A circle of power: what stands on it or is drawn behind its invisible shape goes first.
+				if (instance.isVisible(viewer.worldScene.camera) && filter.call(unit.getSimulationWidget())
+						&& instance.intersectRayWithCollisionSimple(War3MapViewer.gdxRayHeap,
+								War3MapViewer.intersectionHeap)
+						&& isAboveGround(viewer, War3MapViewer.intersectionHeap)) {
+					viewer.worldScene.camera.worldToCamera(War3MapViewer.intersectionHeap, War3MapViewer.intersectionHeap);
+					if (isNearer(War3MapViewer.intersectionHeap.z, lastResortDepth)) {
+						lastResort = unit;
+						lastResortDepth = War3MapViewer.intersectionHeap.z;
 					}
 				}
 				continue;
@@ -562,7 +588,7 @@ final class MapViewerSelection {
 							&& instance.intersectRayWithMeshSlow(War3MapViewer.gdxRayHeap, War3MapViewer.intersectionHeap)
 							&& isAboveGround(viewer, War3MapViewer.intersectionHeap)) {
 						viewer.worldScene.camera.worldToCamera(War3MapViewer.intersectionHeap, War3MapViewer.intersectionHeap);
-						if ((entity == null) || (War3MapViewer.intersectionHeap.z < War3MapViewer.intersectionHeap2.z)) {
+						if ((entity == null) || isNearer(War3MapViewer.intersectionHeap.z, War3MapViewer.intersectionHeap2.z)) {
 							entity = unit;
 							War3MapViewer.intersectionHeap2.set(War3MapViewer.intersectionHeap);
 						}
@@ -575,39 +601,31 @@ final class MapViewerSelection {
 						|| (intersectRayWithUnitPickVolume(War3MapViewer.gdxRayHeap, unit, War3MapViewer.intersectionHeap)
 								&& isAboveGround(viewer, War3MapViewer.intersectionHeap))) {
 					viewer.worldScene.camera.worldToCamera(War3MapViewer.intersectionHeap, War3MapViewer.intersectionHeap);
-					if ((entity == null) || (War3MapViewer.intersectionHeap.z < War3MapViewer.intersectionHeap2.z)) {
+					if ((entity == null) || isNearer(War3MapViewer.intersectionHeap.z, War3MapViewer.intersectionHeap2.z)) {
 						entity = unit;
 						War3MapViewer.intersectionHeap2.set(War3MapViewer.intersectionHeap);
 					}
 				}
 			}
 			else {
-				if (instance.shown() && instance.isVisible(viewer.worldScene.camera)
-						&& instance.intersectRayWithCollisionSimple(War3MapViewer.gdxRayHeap, War3MapViewer.intersectionHeap)) {
-					if (filter.call(unit.getSimulationWidget())) {
-						final float groundHeight = viewer.terrain.getGroundHeight(War3MapViewer.intersectionHeap.x, War3MapViewer.intersectionHeap.y);
-						if (War3MapViewer.intersectionHeap.z > groundHeight) {
-							if ((entity == null) && !unit.isIntersectedOnMeshAlways()) {
-								entity = unit;
-							} else {
-								if (instance.intersectRayWithMeshSlow(War3MapViewer.gdxRayHeap, War3MapViewer.intersectionHeap)) {
-									if (War3MapViewer.intersectionHeap.z > viewer.terrain.getGroundHeight(War3MapViewer.intersectionHeap.x,
-											War3MapViewer.intersectionHeap.y)) {
-										viewer.worldScene.camera.worldToCamera(War3MapViewer.intersectionHeap, War3MapViewer.intersectionHeap);
-										if ((entity == null) || (War3MapViewer.intersectionHeap.z < War3MapViewer.intersectionHeap2.z)) {
-											entity = unit;
-											War3MapViewer.intersectionHeap2.set(War3MapViewer.intersectionHeap);
-										}
-									}
-								}
-							}
-						}
+				// Buildings are picked on their drawn mesh, units on their collision shapes. What is nearest to the eye is
+				// picked, whatever its place in the list.
+				if (instance.isVisible(viewer.worldScene.camera) && filter.call(unit.getSimulationWidget())
+						&& (unit.isIntersectedOnMeshAlways()
+								? instance.intersectRayWithMeshSlow(War3MapViewer.gdxRayHeap, War3MapViewer.intersectionHeap)
+								: instance.intersectRayWithCollisionSimple(War3MapViewer.gdxRayHeap,
+										War3MapViewer.intersectionHeap))
+						&& isAboveGround(viewer, War3MapViewer.intersectionHeap)) {
+					viewer.worldScene.camera.worldToCamera(War3MapViewer.intersectionHeap, War3MapViewer.intersectionHeap);
+					if ((entity == null) || isNearer(War3MapViewer.intersectionHeap.z, War3MapViewer.intersectionHeap2.z)) {
+						entity = unit;
+						War3MapViewer.intersectionHeap2.set(War3MapViewer.intersectionHeap);
 					}
 				}
 			}
 		}
 		if (entity == null) {
-			entity = tree;
+			entity = lastResort;
 		}
 		if (entity == null) {
 			entity = pickConstructionByFootprint(viewer, x, y, filter);
@@ -701,6 +719,42 @@ final class MapViewerSelection {
 		final float radius = widget.getSelectionScale() * PICK_RADIUS_PER_SELECTION_SIZE;
 		final float height = widget.getSelectionScale() * PICK_HEIGHT_PER_SELECTION_SIZE;
 		return intersectRayWithCylinder(ray, widget.getX(), widget.getY(), widget.getZ(), radius, height, out);
+	}
+
+	private static final int BODY_CORNERS = 8;
+	private static final Vector3 bodyPoint = new Vector3();
+	private static final Vector3 bodyInCamera = new Vector3();
+	private static final Vector2 bodyOnScreen = new Vector2();
+
+	/**
+	 * Whether a drag box, in screen pixels, touches the unit where it is drawn: its footprint and, but for buildings, the
+	 * lower half of its body. So a flying unit is boxed where one sees it, and a turned camera makes no difference.
+	 */
+	static boolean isBodyInScreenRect(final Camera camera, final float x, final float y, final float z,
+			final float selectionSize, final boolean building, final Rectangle rect) {
+		final float radius = selectionSize * PICK_RADIUS_PER_SELECTION_SIZE;
+		float minX = Float.MAX_VALUE;
+		float minY = Float.MAX_VALUE;
+		float maxX = -Float.MAX_VALUE;
+		float maxY = -Float.MAX_VALUE;
+		for (int i = 0; i <= BODY_CORNERS; i++) {
+			if (i == BODY_CORNERS) {
+				bodyPoint.set(x, y, building ? z : z + radius);
+			}
+			else {
+				final double angle = (i * 2 * Math.PI) / BODY_CORNERS;
+				bodyPoint.set(x + (radius * (float) Math.cos(angle)), y + (radius * (float) Math.sin(angle)), z);
+			}
+			if (camera.worldToCamera(bodyInCamera, bodyPoint).z >= 0) {
+				return false;// behind the eye
+			}
+			camera.worldToScreen(bodyOnScreen, bodyPoint);
+			minX = Math.min(minX, bodyOnScreen.x);
+			minY = Math.min(minY, bodyOnScreen.y);
+			maxX = Math.max(maxX, bodyOnScreen.x);
+			maxY = Math.max(maxY, bodyOnScreen.y);
+		}
+		return (minX <= (rect.x + rect.width)) && (maxX >= rect.x) && (minY <= (rect.y + rect.height)) && (maxY >= rect.y);
 	}
 
 	/** Intersects a ray with an upright cylinder; out gets the middle of the ray's way through it. */
