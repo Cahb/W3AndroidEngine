@@ -1832,6 +1832,23 @@ public class MdxComplexInstance extends ModelInstance implements SceneUpdateWork
 	}
 
 	/**
+	 * Whether clicks can hit only the CollisionShapes of the model, all its geosets being marked unselectable: a circle
+	 * of power is made so, the shape in its middle takes the clicks.
+	 */
+	public boolean isClickedByShapesOnly() {
+		final MdxModel mdxModel = (MdxModel) this.model;
+		if (mdxModel.collisionShapes.isEmpty()) {
+			return false;
+		}
+		for (final Geoset geoset : mdxModel.geosets) {
+			if (geoset.pickVertices != null) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * Intersects a world ray with the model's geosets. Only ever call this function
 	 * on the Gdx thread because it uses static variables to hold state while
 	 * processing.

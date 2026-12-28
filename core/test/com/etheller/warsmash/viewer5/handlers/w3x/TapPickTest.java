@@ -56,7 +56,7 @@ class TapPickTest {
 
 		@Override
 		public Vector3 worldToCamera(final Vector3 out, final Vector3 v) {
-			return out.set(v.x, v.y, 1000 - v.z);
+			return out.set(v.x, v.y, v.z - 1000);
 		}
 	}
 
@@ -91,6 +91,7 @@ class TapPickTest {
 		private float z;
 		private float radius;
 		private boolean isShown;
+		private boolean shapesOnly;
 
 		Ball() {
 			super((MdxModel) null);
@@ -137,6 +138,11 @@ class TapPickTest {
 		@Override
 		public boolean intersectRayWithCollisionSimple(final Ray ray, final Vector3 intersection) {
 			return hit(ray, intersection);
+		}
+
+		@Override
+		public boolean isClickedByShapesOnly() {
+			return this.shapesOnly;
 		}
 
 		@Override
@@ -196,8 +202,13 @@ class TapPickTest {
 			final boolean building = this.random.nextInt(4) == 0;
 			final Ball ball = Ball.of(anywhere(), anywhere(), this.random.nextFloat() * 90, building ? 120 : 40);
 			ball.isShown = this.random.nextInt(8) != 0;
-			final CWidget widget = destructable(CTargetType.DEBRIS, 0, 0);
-			this.viewer.widgets.add((RenderWidget) Proxy.newProxyInstance(RenderWidget.class.getClassLoader(),
+			allow(addWidget(ball, building));
+		}
+	}
+
+	private CWidget addWidget(final Ball ball, final boolean building) {
+		final CWidget widget = destructable(CTargetType.DEBRIS, 0, 0);
+		this.viewer.widgets.add((RenderWidget) Proxy.newProxyInstance(RenderWidget.class.getClassLoader(),
 					new Class<?>[] { RenderWidget.class }, (proxy, method, args) -> {
 						switch (method.getName()) {
 						case "getInstance":
@@ -216,7 +227,24 @@ class TapPickTest {
 							throw new IllegalStateException(method.getName());
 						}
 					}));
-			allow(widget);
+		return widget;
+	}
+
+	@Test
+	void ofThingsOnTopOfEachOtherTheOneNearestToTheEyeIsPicked() {
+		for (final boolean lowerFirst : new boolean[] { true, false }) {
+			for (final boolean lowerIsBuilding : new boolean[] { true, false }) {
+				this.viewer.widgets.clear();
+				this.viewer.pickFrame++;
+				final Ball lower = Ball.of(500, 500, 10, 60);
+				final Ball upper = Ball.of(500, 500, 200, 40);
+				final CWidget first = addWidget(lowerFirst ? lower : upper, lowerFirst && lowerIsBuilding);
+				final CWidget second = addWidget(lowerFirst ? upper : lower, !lowerFirst && lowerIsBuilding);
+				assertSame(lowerFirst ? second : first,
+						alone(500, 500, CWidgetFilterFunction.ACCEPT_ALL).getSimulationWidget());
+				assertSame(lowerFirst ? first : second,
+						alone(550, 500, CWidgetFilterFunction.ACCEPT_ALL).getSimulationWidget());
+			}
 		}
 	}
 
@@ -298,6 +326,23 @@ class TapPickTest {
 		this.viewer.pickFrame++;
 		pick(900, 900, this.targetableFilter);
 		assertTrue(walked >= (3 * once));
+	}
+
+	@Test
+	void aCircleIsPickedByItsShapeButWhatStandsOnItGoesFirst() {
+		for (final boolean circleFirst : new boolean[] { true, false }) {
+			this.viewer.widgets.clear();
+			this.viewer.pickFrame++;
+			final Ball circle = Ball.of(500, 500, 0, 65);
+			circle.shapesOnly = true;
+			final Ball unit = Ball.of(500, 500, 20, 30);
+			final CWidget first = addWidget(circleFirst ? circle : unit, circleFirst);
+			final CWidget second = addWidget(circleFirst ? unit : circle, !circleFirst);
+			assertSame(circleFirst ? second : first,
+					alone(500, 500, CWidgetFilterFunction.ACCEPT_ALL).getSimulationWidget());
+			assertSame(circleFirst ? first : second,
+					alone(550, 500, CWidgetFilterFunction.ACCEPT_ALL).getSimulationWidget());
+		}
 	}
 
 	private RenderWidget tree(final float x, final float y, final float tolerance, final CWidgetFilterFunction filter) {

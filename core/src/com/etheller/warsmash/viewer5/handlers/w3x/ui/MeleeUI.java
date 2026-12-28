@@ -342,6 +342,10 @@ public class MeleeUI implements CUnitStateListener, CommandButtonListener, Comma
 	final List<List<RenderUnit>> controlGroups = new ArrayList<>();
 	Set<RenderUnit> dragSelectPreviewUnits = new HashSet<>();
 	private Set<RenderUnit> dragSelectPreviewUnitsUpcoming = new HashSet<>();
+	static boolean isDragBox(final Vector2 corner, final Vector2 opposite, final int screenHeight) {
+		return Math.max(Math.abs(corner.x - opposite.x), Math.abs(corner.y - opposite.y)) >= (MIN_DRAG_BOX * screenHeight);
+	}
+
 	private final Consumer<RenderUnit> dragSelectPreviewEnum = new Consumer<RenderUnit>() {
 		@Override
 		public void accept(final RenderUnit renderUnit) {
@@ -424,6 +428,10 @@ public class MeleeUI implements CUnitStateListener, CommandButtonListener, Comma
 	private boolean[] modalFramesShown;
 	RenderWidget mouseOverUnit;
 	final Vector3 lastMouseDragStart = new Vector3();
+	private final Vector2 dragCorner = new Vector2();
+	private final Vector2 dragOppositeCorner = new Vector2();
+	/** Below this part of the screen's height a drag is a click with an unsteady hand: it takes what is under the mouse. */
+	private static final float MIN_DRAG_BOX = 0.006f;
 	final Vector3 lastMouseDragCameraTargetStart = new Vector3();
 	final Vector3 lastMouseClickLocation = new Vector3();
 
@@ -1285,13 +1293,17 @@ public class MeleeUI implements CUnitStateListener, CommandButtonListener, Comma
 			}
 		}
 		else if ((this.draggingMouseButton == Input.Buttons.LEFT) && isSelectionOn(DRAG_SELECT_OFF)) {
-			final float minDragX = Math.min(this.lastMouseClickLocation.x, this.lastMouseDragStart.x);
-			final float minDragY = Math.min(this.lastMouseClickLocation.y, this.lastMouseDragStart.y);
-			final float maxDragX = Math.max(this.lastMouseClickLocation.x, this.lastMouseDragStart.x);
-			final float maxDragY = Math.max(this.lastMouseClickLocation.y, this.lastMouseDragStart.y);
-			this.tempRect.set(minDragX, minDragY, maxDragX - minDragX, maxDragY - minDragY);
+			// the same two corners the green box is drawn between
+			this.cameraManager.camera.worldToScreen(this.dragCorner, this.lastMouseDragStart);
+			this.cameraManager.camera.worldToScreen(this.dragOppositeCorner, this.lastMouseClickLocation);
 			this.dragSelectPreviewUnitsUpcoming.clear();
-			this.war3MapViewer.enumPresentedUnitsInRect(this.tempRect, this.dragSelectPreviewEnum);
+			if (isDragBox(this.dragCorner, this.dragOppositeCorner, Gdx.graphics.getHeight())) {
+				this.tempRect.set(Math.min(this.dragCorner.x, this.dragOppositeCorner.x),
+						Math.min(this.dragCorner.y, this.dragOppositeCorner.y),
+						Math.abs(this.dragCorner.x - this.dragOppositeCorner.x),
+						Math.abs(this.dragCorner.y - this.dragOppositeCorner.y));
+				this.war3MapViewer.enumPresentedUnitsInScreenRect(this.tempRect, this.dragSelectPreviewEnum);
+			}
 			for (final RenderUnit unit : this.dragSelectPreviewUnits) {
 				if (!this.dragSelectPreviewUnitsUpcoming.contains(unit)) {
 					this.war3MapViewer.clearUnitMouseOverHighlight(unit);

@@ -3362,6 +3362,37 @@ public class War3MapViewer extends AbstractMdxModelViewer implements MdxAssetLoa
 		}
 	}
 
+	/** The units on screen, alive and not hidden, that a drag box touches; the box is in screen pixels, as it is drawn. */
+	public void enumPresentedUnitsInScreenRect(final Rectangle rect, final Consumer<RenderUnit> callback) {
+		final SimFrame frame = this.presentation == null ? null : this.presentation.frameBefore();
+		if ((this.presentation != null) && (frame == null)) {
+			return;
+		}
+		for (final RenderWidget widget : this.widgets) {
+			if (!(widget instanceof RenderUnit) || !widget.getInstance().shown()
+					|| !widget.getInstance().isVisible(this.worldScene.camera)) {
+				continue;
+			}
+			final RenderUnit peer = (RenderUnit) widget;
+			final CUnit unit = peer.getSimulationUnit();
+			if (frame == null) {
+				if (unit.isDead() || unit.isHidden()) {
+					continue;
+				}
+			}
+			else {
+				final int row = frame.units.indexOf(unit.getHandleId(), unit.getCreationSerial());
+				if ((row < 0) || ((frame.units.flags[row] & (UnitFrameState.HIDDEN | UnitFrameState.DEAD)) != 0)) {
+					continue;
+				}
+			}
+			if (MapViewerSelection.isBodyInScreenRect(this.worldScene.camera, peer.getX(), peer.getY(), peer.getZ(),
+					peer.getSelectionScale(), peer.isIntersectedOnMeshAlways(), rect)) {
+				callback.accept(peer);
+			}
+		}
+	}
+
 	public RenderUnit getRenderPeer(final CUnit unit) {
 		SimThreadGuard.assertGl();
 		return this.unitToRenderPeer.get(unit);

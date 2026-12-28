@@ -96,7 +96,10 @@ public class CollisionShape extends GenericObject {
 		public boolean checkIntersect(final Ray ray, final MdxNode mdxNode, final Vector3 intersection) {
 			intersectHeap.set(this.center);
 			intersectHeap.prj(mdxNode.getWorldMatrix(worldMatrixHeap));
-			if (Intersector.intersectRaySphere(ray, intersectHeap, this.radius, intersection)) {
+			// the sphere is as much larger as the unit is scaled
+			final float scale = Math.max(worldMatrixHeap.getScaleX(),
+					Math.max(worldMatrixHeap.getScaleY(), worldMatrixHeap.getScaleZ()));
+			if (Intersector.intersectRaySphere(ray, intersectHeap, this.radius * scale, intersection)) {
 				return true;
 			}
 			return false;
