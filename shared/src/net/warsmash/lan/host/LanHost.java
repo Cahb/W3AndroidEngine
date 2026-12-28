@@ -600,6 +600,7 @@ public final class LanHost {
 					return true;
 				}
 				final int count = Math.max(1, Math.min(maxSlots, LanProtocol.MAX_SLOTS));
+				final MapSeats seatsBefore = LanHost.this.config.seats;
 				if (!resizeSlots(count, playerMask, seats)) {
 					return false;
 				}
@@ -609,6 +610,7 @@ public final class LanHost {
 				LanHost.this.config.playerMask = playerMask;
 				LanHost.this.config.seats = seats;
 				LanHost.this.config.syncWarning = syncWarning;
+				openComputersOf(seatsBefore, seats);
 				LanHost.this.maps.setMap(file, info.size);
 				for (final Participant p : LanHost.this.participants.values()) {
 					p.mapStatus = -1;
@@ -623,6 +625,16 @@ public final class LanHost {
 				return true;
 			}
 		});
+	}
+
+	/** The computers that were the last map's own do not stay on the next one, unless it has them too. */
+	private void openComputersOf(final MapSeats before, final MapSeats now) {
+		for (final SlotInfo s : this.slots) {
+			if (s.kind == LanProtocol.SLOT_COMPUTER && before != null && before.computer(s.index)
+					&& (now == null || !now.computer(s.index))) {
+				freeSeat(s);
+			}
+		}
 	}
 
 	/**
