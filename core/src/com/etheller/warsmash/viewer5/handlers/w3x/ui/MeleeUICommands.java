@@ -929,7 +929,14 @@ final class MeleeUICommands {
 
 		@Override
 		public Void accept(final GenericNoIconAbility ability) {
-			// this should probably never happen
+			if (ability instanceof CAbilityInventory) {
+				// An item is aimed like the spell it casts, with the circle of its area.
+				final CAbility used = ((CAbilityInventory) ability).getUsedAbility(
+						MeleeUICommands.this.ui.war3MapViewer.simulation, MeleeUICommands.this.ui.activeCommandOrderId);
+				if ((used instanceof GenericSingleIconActiveAbility) || (used instanceof AbilityBuilderActiveAbility)) {
+					return used.visit(this);
+				}
+			}
 			handleTargetCursor(ability);
 			return null;
 		}
