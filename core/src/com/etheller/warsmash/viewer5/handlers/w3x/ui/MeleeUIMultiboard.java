@@ -50,6 +50,8 @@ final class MeleeUIMultiboard {
 	private static final float TITLE_GAP = 0.0057f;
 	/** Cell widths are measured in these frame units, not in fractions of the 0.8 wide 4:3 area. */
 	private static final float SCREEN_WIDTH = 1.0f;
+	/** The 4:3 area: a grid wider than this has cells that were not meant to widen the board. */
+	private static final float WIDEST_GRID = 0.8f;
 	/** Rows further down than this, four screens, cannot be seen wherever the board is put, and get no frames. */
 	private static final float LOWEST_ROW = 4 * 0.6f;
 	/** Space kept after the widest content of a column the Hero Arena scheme has narrowed. */
@@ -202,8 +204,10 @@ final class MeleeUIMultiboard {
 			// a script board's rows change on the simulation thread: they are read between two steps, the version
 			// with them, so that a change after it shows up in the next frame
 			layoutHeld(() -> {
-				if (newBoard || (shown.isMinimized() != this.scriptMinimized)) {
-					this.scriptMinimized = shown.isMinimized();
+				final boolean minimized = this.ui.teamResources.isBoard(shown) ? shown.isMinimized()
+						: shown.isDrawnMinimized();
+				if (newBoard || (minimized != this.scriptMinimized)) {
+					this.scriptMinimized = minimized;
 					this.localMinimized = this.scriptMinimized != (shown == this.switchedBoard);
 					this.switchedBoard = null;
 				}
@@ -489,6 +493,16 @@ final class MeleeUIMultiboard {
 		for (final float width : columnWidths) {
 			gridWidth += width;
 		}
+		// Maps give the cells of single rows a width of 100 % for a text that runs across the board. The original game's
+		// board stays as wide as its first row then, and every row has the widths of its own cells.
+		final boolean ownRowWidths = !this.narrowed && !rows.isEmpty() && (gridWidth > WIDEST_GRID);
+		if (ownRowWidths) {
+			gridWidth = 0;
+			for (final CMultiboard.Item item : rows.get(0)) {
+				gridWidth += item.width * SCREEN_WIDTH;
+			}
+			gridWidth = Math.min(gridWidth, WIDEST_GRID);
+		}
 		// A minimized board is only its title bar, which under the scheme is as wide as its title and no wider.
 		if (this.narrowed && (this.localMinimized || rows.isEmpty() || (columnCount == 0))) {
 			gridWidth = 0;
@@ -512,10 +526,12 @@ final class MeleeUIMultiboard {
 				}
 				float x = BODY_INSET_X;
 				for (int column = 0; column < columnCount; column++) {
-					layoutCell(cell, row.get(column), x, y, columnWidths[column],
-							this.narrowed && this.iconShownCells[cell]);
+					final float width = ownRowWidths ? Math.max(0,
+							Math.min(row.get(column).width * SCREEN_WIDTH, (BODY_INSET_X + gridWidth) - x))
+							: columnWidths[column];
+					layoutCell(cell, row.get(column), x, y, width, this.narrowed && this.iconShownCells[cell]);
 					cell++;
-					x += columnWidths[column];
+					x += width;
 				}
 				y += rowHeight;
 			}
@@ -545,6 +561,9 @@ final class MeleeUIMultiboard {
 				text.setRenderAlpha(this.followedAlpha);
 				icon.setRenderAlpha(this.followedAlpha);
 				this.drawnCells.add(new DrawnCell());
+				// The layout skips an empty cell, whose frames a later cell made with its own: they show their names.
+				text.setVisible(false);
+				icon.setVisible(false);
 			}
 			finally {
 				this.ui.leaveBoardLayer(previous);
@@ -697,8 +716,8 @@ final class MeleeUIMultiboard {
 	}
 
 	/**
-	 * A cell shows one line: what wraps or does not fit the column is cut, at a word when the line has one, else at a
-	 * letter.
+	 * A cell wraps no line: what does not fit the column is cut, at a word when the line has one, else at a letter. The
+	 * line breaks of the map stay, and each line has the column's width.
 	 */
 	private static String fitToWidth(final StringFrame frame, final GameUI root, final String value,
 			final float columnWidth) {
@@ -707,7 +726,7 @@ final class MeleeUIMultiboard {
 		final float width = columnWidth * FIT_MARGIN;
 		final GlyphLayout layout = root.getGlyphLayout();
 		final BitmapFont font = frame.getFrameFont();
-		final String cut = LineCut.cut(value, line -> visibleWidth(layout, font, line) < width);
+		final String cut = LineCut.cutLines(value, line -> visibleWidth(layout, font, line) < width);
 		return cut.isEmpty() ? LineCut.firstLetter(value) : cut;
 	}
 

@@ -82,6 +82,7 @@ class BoardsInCinematicsTest {
 	private static CMultiboard board() {
 		final CMultiboard board = new CMultiboard();
 		board.setDisplayed(true);
+		board.setMinimized(false);
 		return board;
 	}
 

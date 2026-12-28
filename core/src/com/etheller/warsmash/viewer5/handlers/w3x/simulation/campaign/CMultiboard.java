@@ -26,6 +26,8 @@ public final class CMultiboard extends AllocatedHandle implements SavedAddedFiel
 	private boolean titleColorSet;
 	private volatile boolean displayed;
 	private boolean minimized;
+	/** Whether a script has said how the board is shown; until then the original game shows only its title. */
+	private boolean minimizeSet;
 	private volatile int version;
 
 	/**
@@ -154,9 +156,15 @@ public final class CMultiboard extends AllocatedHandle implements SavedAddedFiel
 		return this.minimized;
 	}
 
+	/** Whether the board is drawn as its title only, as long as the player does not open it. */
+	public boolean isDrawnMinimized() {
+		return this.minimized || !this.minimizeSet;
+	}
+
 	public void setMinimized(final boolean minimized) {
-		final boolean changed = this.minimized != minimized;
+		final boolean changed = (this.minimized != minimized) || !this.minimizeSet;
 		this.minimized = minimized;
+		this.minimizeSet = true;
 		changedIf(changed);
 	}
 

@@ -64,6 +64,7 @@ class BoardLayoutTest {
 		board.setItemsIcon(InterfaceStage.ICON);
 		board.setTitle("The title of the board");
 		board.setDisplayed(true);
+		board.setMinimized(false);
 		stage.simulation.setShownMultiboard(board);
 		return board;
 	}
