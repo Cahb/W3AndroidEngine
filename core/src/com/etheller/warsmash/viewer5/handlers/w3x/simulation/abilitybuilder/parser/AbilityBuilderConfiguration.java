@@ -96,6 +96,24 @@ public class AbilityBuilderConfiguration {
 		this.setInitialUniqueFlags(parser.getInitialUniqueFlags());
 	}
 	
+	/**
+	 * Takes the questions about when the spell may be cast, and on whom, from the game's rules of today: a save has
+	 * those of the build that wrote it. What the spell does stays as it was saved, for a cast may be in the middle of it.
+	 */
+	public void renewConditions(final AbilityBuilderConfiguration today) {
+		this.extraTargetConditions = today.extraTargetConditions;
+		this.extraAutoTargetConditions = today.extraAutoTargetConditions;
+		this.extraAutoNoTargetConditions = today.extraAutoNoTargetConditions;
+		this.extraCastConditions = today.extraCastConditions;
+		if (today.reuseCallbacks != null) {
+			// A saved part that the rules of today no longer have may still be asked by what the spell does.
+			final Map<String, ABCallback> callbacks = this.reuseCallbacks == null ? new java.util.HashMap<>()
+					: new java.util.HashMap<>(this.reuseCallbacks);
+			callbacks.putAll(today.reuseCallbacks);
+			this.reuseCallbacks = callbacks;
+		}
+	}
+
 	public CAbilityTypeDefinitionAbilityBuilder createDefinition() {
 		return new CAbilityTypeDefinitionAbilityBuilder(this);
 	}

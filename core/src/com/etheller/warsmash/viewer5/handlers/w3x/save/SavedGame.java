@@ -1198,6 +1198,8 @@ public final class SavedGame {
 				}
 				restoreConstants(this.reader, this.viewer);
 				restoreHandleIds(this.reader, this.viewer.simulation, this.header.formatVersion);
+				this.viewer.simulation.getAbilityData().renewConditions(this.reader.objectsOf(
+						com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilitybuilder.parser.AbilityBuilderConfiguration.class));
 				this.viewer.simulation.renewSightHeights();
 				this.viewer.simulation.keepLoadedSettingsIn(this.viewer.getMapConfig());
 				this.viewer.simulation.giveSightBonusesEffect(this.reader.objectsOf(CUnit.class));
