@@ -208,6 +208,53 @@ class LanSeatsTest {
 		assertEquals(0, a.rec.lobby.slots.get(1).team, "and is on the force the new map puts that seat in");
 	}
 
+	/** A server as the lobby's owner: it has no seat and only watches. */
+	private Node joinAsServer() throws Exception {
+		final LanClient.Config server = LanTestSupport.clientConfig("Server");
+		server.wantedRole = LanProtocol.ROLE_REFEREE;
+		final Node node = this.env.join(server);
+		waitFor("the server in its lobby", () -> node.rec.lobby != null);
+		return node;
+	}
+
+	@Test
+	void playersSetTheComputersWhereTheHostOnlyWatches() throws Exception {
+		final LanHost.Config hc = config(0, null);
+		hc.options.observers = LanProtocol.OBSERVERS_REFEREES;
+		this.env.startHost(hc);
+		joinAsServer();
+		final Node a = this.env.joinAndWait("A");
+		final Node b = this.env.joinAndWait("B");
+		a.client.hostSlot(4, LanProtocol.ACTION_COMPUTER, 2);
+		waitFor("the computer", () -> b.rec.lobby.slots.get(4).kind == LanProtocol.SLOT_COMPUTER);
+		assertEquals(2, b.rec.lobby.slots.get(4).computerLevel);
+		b.client.hostSetup(4, 3, 1, 9, 80);
+		waitFor("its race", () -> a.rec.lobby.slots.get(4).race == 3);
+		// Sending another player away stays the server's.
+		int seat = 0;
+		while (a.rec.lobby.slots.get(seat).participantId != b.client.participantId()) {
+			seat++;
+		}
+		a.client.hostSlot(seat, LanProtocol.ACTION_KICK, 0);
+		a.client.hostSlot(4, LanProtocol.ACTION_OPEN, 0);
+		waitFor("the seat is free again", () -> b.rec.lobby.slots.get(4).kind == LanProtocol.SLOT_OPEN);
+		assertEquals(b.client.participantId(), b.rec.lobby.slots.get(seat).participantId);
+	}
+
+	@Test
+	void guestsDoNotSetTheComputersOfAHostWhoPlays() throws Exception {
+		this.env.startHost(config(0, null));
+		final Node owner = this.env.joinAndWait("Owner");
+		final Node a = this.env.joinAndWait("A");
+		a.client.hostSlot(4, LanProtocol.ACTION_COMPUTER, 2);
+		a.client.hostSlot(5, LanProtocol.ACTION_CLOSE, 0);
+		// What A sends after them is done, so they were read.
+		a.client.slotRequest(6, 0, 0, 0, 100);
+		waitFor("A in seat 6", () -> owner.rec.lobby.slots.get(6).kind == LanProtocol.SLOT_HUMAN);
+		assertEquals(LanProtocol.SLOT_OPEN, owner.rec.lobby.slots.get(4).kind);
+		assertEquals(LanProtocol.SLOT_OPEN, owner.rec.lobby.slots.get(5).kind);
+	}
+
 	@Test
 	void theComputersOfAMapGoWithIt() throws Exception {
 		final LanHost.Config hc = config(PLAYERS_0_TO_7_10_AND_11, withComputers());

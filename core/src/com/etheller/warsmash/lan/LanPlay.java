@@ -410,6 +410,14 @@ public final class LanPlay {
 		return this.migrating;
 	}
 
+	/** A server hosts from the start without playing: that is no change of the host to tell of. */
+	synchronized void hostedByWatcher(final int host) {
+		final ParticipantInfo p = this.setup.participant(host);
+		if ((p != null) && (p.role != LanProtocol.ROLE_PLAYER)) {
+			this.currentHost = host;
+		}
+	}
+
 	public synchronized int currentHost() {
 		return this.currentHost;
 	}

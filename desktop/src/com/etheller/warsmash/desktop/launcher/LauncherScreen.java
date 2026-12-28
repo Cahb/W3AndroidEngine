@@ -764,6 +764,9 @@ public final class LauncherScreen implements Screen, InputProcessor {
 			Gdx.gl.glViewport(0, 0, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
 		}
 		this.lan.update(delta);
+		if (this.lan.joinsAtStart()) {
+			showPage(Page.LAN);
+		}
 		this.gui.topLayer = this.gui.menuOpen() ? 99
 				: (this.dialog != Dialog.NONE) || ((this.page == Page.PROFILE) && this.profilePages.modalOpen()) ? 1 : 0;
 		this.gui.begin(this.art, this.board, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
@@ -6304,6 +6307,9 @@ public final class LauncherScreen implements Screen, InputProcessor {
 		}
 		catch (final IllegalArgumentException e) {
 			next = Page.HOME;
+		}
+		if (lanGame && this.lan.goingBack()) {
+			next = Page.LAN;
 		}
 		final LauncherStore.Edit edit = this.preferences.edit().remove(LauncherKeys.KEY_LAUNCHED);
 		if (CampaignResult.returnsToCampaign(returned) && (returned.campaign >= 0)

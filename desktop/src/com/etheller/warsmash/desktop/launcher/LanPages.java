@@ -101,6 +101,10 @@ final class LanPages {
 
 		@Override
 		public String playerName() {
+			final String asked = System.getProperty("warsmash.lan.name", "");
+			if (!asked.isEmpty()) {
+				return asked;
+			}
 			return LanPages.this.s.profiles.current();
 		}
 
@@ -221,6 +225,9 @@ final class LanPages {
 
 	/** Enter: Join or Create Game, Ready / Start Game for the host, Ready for a guest. */
 	void mainAction() {
+		if (this.model.isGoingBack()) {
+			return;
+		}
 		switch (this.model.mode()) {
 		case JOIN:
 			for (final LanLauncherModel.GameRow row : this.model.games()) {
@@ -256,8 +263,48 @@ final class LanPages {
 		this.model.pageHidden();
 	}
 
+	/** LOCAL CHANGE: the address to join by itself once the launcher is ready, from the command line. */
+	private String joinAtStart = System.getProperty("warsmash.lan.connect", "");
+
+	/** Whether the launcher shall open this page by itself; once. */
+	boolean joinsAtStart() {
+		if (this.joinAtStart.isEmpty() || (this.dataChecksum == 0)) {
+			return false;
+		}
+		final String address = this.joinAtStart;
+		this.joinAtStart = "";
+		this.joinAddress = address;
+		this.joinSince = System.currentTimeMillis();
+		return true;
+	}
+
+	private String joinAddress;
+	private long joinSince;
+	private static final long LOOK_FOR_SEAT_MS = 5000;
+
+	/** A match running there in which this player has a seat is gone back to; else its lobby is entered. */
+	private void joinAsAsked() {
+		if (this.joinAddress == null) {
+			return;
+		}
+		final java.net.InetSocketAddress address = LanLauncherModel.parseAddress(this.joinAddress);
+		for (final LanLauncherModel.GameRow row : this.model.games()) {
+			if (row.rejoin && (address != null) && address.getAddress().equals(row.found.address)) {
+				this.joinAddress = null;
+				this.model.join(row);
+				return;
+			}
+		}
+		if ((System.currentTimeMillis() - this.joinSince) > LOOK_FOR_SEAT_MS) {
+			final String text = this.joinAddress;
+			this.joinAddress = null;
+			this.model.joinByIp(text);
+		}
+	}
+
 	void update(final float delta) {
 		this.model.update(delta);
+		joinAsAsked();
 	}
 
 	void dispose() {
@@ -267,6 +314,10 @@ final class LanPages {
 	/** A game started from the lobby ended. */
 	void gameEnded() {
 		this.model.gameEnded();
+	}
+
+	boolean goingBack() {
+		return this.model.isGoingBack();
 	}
 
 	boolean lit() {
@@ -317,6 +368,17 @@ final class LanPages {
 		switch (mode) {
 		case JOIN:
 		case CREATE:
+			if (this.model.isGoingBack()) {
+				// a match just ended for its lobby, which opens again in a moment: nothing to choose until then
+				g.text(LauncherText.get("lan_back_to_lobby") + "...", b.contentX, b.contentY, b.contentW, b.contentH,
+						b.title, g.palette.gold, Align.center);
+				if (g.button("lanLeave", LauncherText.get("lan_leave"), b.backX, b.backY, b.backW, b.backH, t ? 36 : 30,
+						Gui.TONE_NORMAL)) {
+					this.s.playClick();
+					this.model.leave();
+				}
+				break;
+			}
 			tabs(g, b);
 			if (mode == LanLauncherModel.Mode.JOIN) {
 				joinPage(g, b, t);

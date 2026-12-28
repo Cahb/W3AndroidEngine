@@ -49,6 +49,8 @@ import com.etheller.warsmash.viewer5.handlers.w3x.ui.dialog.CTimerDialog;
  * leaderboard and script dialogs.
  */
 final class MeleeUIMessages {
+	/** LOCAL CHANGE for tests: the messages go to the log too. */
+	private static final boolean DEBUG_TEXT = Boolean.getBoolean("warsmash.debug.text");
 	private static final String DIALOG_AUTO = System.getProperty("warsmash.dialogAuto");
 	private static final int DIALOG_AUTO_STEPS = Math.max(0,
 			Math.min(MeleeUI.SCRIPT_DIALOG_PAUSE_STEPS, Integer.getInteger("warsmash.dialogAutoSteps", 1)));
@@ -1310,6 +1312,9 @@ final class MeleeUIMessages {
 	}
 
 	public void displayTimedText(final float x, final float y, final float duration, final String message) {
+		if (DEBUG_TEXT) {
+			System.err.println("TEXT " + message);
+		}
 		this.gameMessageOffsetX = x;
 		this.gameMessageOffsetY = y;
 		showGameMessage(message, duration);

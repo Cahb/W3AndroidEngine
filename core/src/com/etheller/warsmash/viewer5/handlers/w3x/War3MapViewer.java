@@ -536,6 +536,8 @@ public class War3MapViewer extends AbstractMdxModelViewer implements MdxAssetLoa
 	final Map<CDestructable, CreatedDestructable> createdDestructables = new LinkedHashMap<>();
 	/** The saves asked for since the last step, by scripts and by the player's menu, in the order they were asked for. */
 	final Queue<FileHandle> pendingSaves = new ConcurrentLinkedQueue<>();
+	/** LOCAL CHANGE: the chat command -autosave. */
+	public final AutoSave autoSave = new AutoSave(this);
 	volatile FileHandle pendingLoad;
 	volatile boolean pendingLoadByScript;
 	volatile boolean pendingLoadScoreScreen;

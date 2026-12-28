@@ -118,6 +118,8 @@ public final class LanHost {
 		 * guest's template learns it when the map is there, while the network thread may already copy the template.
 		 */
 		public volatile MapSeats seats;
+		/** Seats kept for players by name, who get them when they come and the seat is open; volatile as it may change. */
+		public volatile Map<String, Integer> keptSeats = java.util.Collections.emptyMap();
 		public int port = LanProtocol.DEFAULT_PORT;
 		public int portTries = LanProtocol.PORT_TRIES;
 		/** One step a turn: an order waits for the next turn, and a turn is played no sooner than it is whole. */
@@ -148,6 +150,7 @@ public final class LanHost {
 			c.maxSlots = this.maxSlots;
 			c.playerMask = this.playerMask;
 			c.seats = this.seats;
+			c.keptSeats = this.keptSeats;
 			c.port = this.port;
 			c.portTries = this.portTries;
 			c.turnSteps = this.turnSteps;
@@ -275,6 +278,8 @@ public final class LanHost {
 	/** Sums a participant may have given of steps the others have not reported yet. */
 	private static final int MAX_SUMS_WAITING = 32;
 	public static final int MAX_CHECKSUM_LOG = 200000;
+	/** LOCAL TEST CHANGE: turns are sent this many times faster than the game's clock. */
+	private static final int SPEED = Math.max(1, Integer.getInteger("warsmash.lan.speed", 1));
 	private static final int RESYNC_ACK_MS = 30000;
 	/** The last sums a host that took the game over compares itself, which the old one may not have come to. */
 	private static final int SUMS_COMPARED_AGAIN = 8;
@@ -773,7 +778,18 @@ public final class LanHost {
 
 	/** The first open seat, of those somebody may come back to the last; null when none is open. */
 	private SlotInfo openSeat() {
+		return openSeat(null);
+	}
+
+	/** As above, but the seat kept for a player of this name comes first, and those kept for others come last. */
+	private SlotInfo openSeat(final String name) {
 		final Set<Integer> wanted = new HashSet<Integer>();
+		final Map<String, Integer> kept = this.config.keptSeats;
+		final Integer own = name == null ? null : kept.get(name);
+		if (own != null && own < this.slots.size() && this.slots.get(own).kind == LanProtocol.SLOT_OPEN) {
+			return this.slots.get(own);
+		}
+		wanted.addAll(kept.values());
 		for (final Away a : this.away.values()) {
 			if (a.seat != null) {
 				wanted.add(a.seat.index);
@@ -2040,7 +2056,7 @@ public final class LanHost {
 		int role = hello.wantedRole;
 		SlotInfo free = null;
 		if (role == LanProtocol.ROLE_PLAYER) {
-			free = openSeat();
+			free = openSeat(hello.playerName);
 			if (free == null) {
 				reject(c, new LanMessages.Reject(LanProtocol.REJECT_FULL, "Game is full"));
 				return;
@@ -2751,6 +2767,16 @@ public final class LanHost {
 		}
 	}
 
+	/** With a host that only watches, as a server does, the players set the computers and close seats themselves. */
+	private boolean runsWatchedLobby(final Participant p) {
+		final Participant owner = this.participants.get(this.ownerId);
+		return p.role == LanProtocol.ROLE_PLAYER && owner != null && owner.role == LanProtocol.ROLE_REFEREE;
+	}
+
+	private static boolean kicks(final LanMessages.HostSlot a) {
+		return a.action == LanProtocol.ACTION_KICK || a.action == LanProtocol.ACTION_KICK_WATCHER;
+	}
+
 	private void onLobbyMessage(final Participant p, final LanMessage m) {
 		switch (m.type()) {
 		case LanProtocol.SLOT_REQUEST:
@@ -2772,12 +2798,12 @@ public final class LanHost {
 			broadcastLobby();
 			return;
 		case LanProtocol.HOST_SLOT:
-			if (p.id == this.ownerId) {
+			if (p.id == this.ownerId || (runsWatchedLobby(p) && !kicks((LanMessages.HostSlot) m))) {
 				onHostSlot((LanMessages.HostSlot) m);
 			}
 			return;
 		case LanProtocol.HOST_SETUP:
-			if (p.id == this.ownerId) {
+			if (p.id == this.ownerId || runsWatchedLobby(p)) {
 				onHostSetup((LanMessages.HostSetup) m);
 			}
 			return;
@@ -2980,7 +3006,9 @@ public final class LanHost {
 		while (!p.chatTimes.isEmpty() && now - p.chatTimes.peek() > 5000) {
 			p.chatTimes.poll();
 		}
-		if (p.chatTimes.size() >= 10) {
+		// A host that only watches is a server: it answers everybody, and has nobody to be protected from.
+		final boolean server = p.id == this.ownerId && p.role == LanProtocol.ROLE_REFEREE;
+		if (!server && p.chatTimes.size() >= 10) {
 			return;
 		}
 		p.chatTimes.add(now);
@@ -3459,7 +3487,7 @@ public final class LanHost {
 			this.stalledSince = 0;
 			// A game that stands still needs turns only for the commands that end the stop.
 			this.nextTurnDue += standsStill() ? Math.max(this.config.turnIntervalMs, PAUSED_TURN_MS)
-					: this.config.turnIntervalMs;
+					: Math.max(1, this.config.turnIntervalMs / SPEED);
 			if (now - this.nextTurnDue > 4L * this.config.turnIntervalMs) {
 				this.nextTurnDue = now + this.config.turnIntervalMs;
 			}
@@ -3725,12 +3753,33 @@ public final class LanHost {
 		endGame();
 	}
 
+	/** Ends the match for everybody: no player takes it over as host, as they do when the host is lost. */
+	public void endForAll() {
+		endForAll(LanProtocol.END_OVER);
+	}
+
+	/** As above; {@code reason} is a {@code LanProtocol.END_} value. */
+	public void endForAll(final int reason) {
+		this.loop.run(new Runnable() {
+			@Override
+			public void run() {
+				if (LanHost.this.state == LanProtocol.STATE_IN_GAME || LanHost.this.state == LanProtocol.STATE_LOADING) {
+					endGame(reason);
+				}
+			}
+		});
+	}
+
 	private void endGame() {
+		endGame(LanProtocol.END_OVER);
+	}
+
+	private void endGame(final int reason) {
 		if (this.turnTimer != null) {
 			this.turnTimer.cancel();
 			this.turnTimer = null;
 		}
-		broadcast(new LanMessages.GameEnd(0));
+		broadcast(new LanMessages.GameEnd(reason));
 		setState(LanProtocol.STATE_ENDED);
 	}
 

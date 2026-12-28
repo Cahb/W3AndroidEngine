@@ -204,6 +204,10 @@ public final class LanProtocol {
 	public static final int VOTE_CONTINUE_WITHOUT = 0;
 	public static final int VOTE_CLAIM_VICTORY = 1;
 
+	/** Why a game ended: it is over. */
+	public static final int END_OVER = 0;
+	/** The match is over, and the host opens a lobby at the same address in a moment. */
+	public static final int END_TO_LOBBY = 1;
 	public static final int LEAVE_NORMAL = 0;
 	public static final int LEAVE_QUIT = 1;
 

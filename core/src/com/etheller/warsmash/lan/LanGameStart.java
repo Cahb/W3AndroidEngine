@@ -51,6 +51,8 @@ public final class LanGameStart {
 	private final int resyncKind;
 	private final int resyncTick;
 	private Runnable restarter;
+	private com.badlogic.gdx.files.FileHandle firstSave;
+	private com.badlogic.gdx.files.FileHandle newerSave;
 	private boolean loadedSent;
 	private int reportedPercent = -5;
 	/** When the last progress went to the host; a long step still repeats its percent so the host sees it alive. */
@@ -78,6 +80,69 @@ public final class LanGameStart {
 		this.localSlot = (me == null) || (me.role != LanProtocol.ROLE_PLAYER) || (me.slot == LanProtocol.NO_SLOT) ? -1
 				: me.slot;
 		this.referee = me != null && me.role == LanProtocol.ROLE_REFEREE;
+		findSaves();
+	}
+
+	/**
+	 * LOCAL CHANGE, a prototype: the save this machine loads in place of the map's start, or null.
+	 * {@code warsmash.lan.loadsave} is the save the whole match goes on from, the same file on every machine;
+	 * {@code warsmash.lan.rejoinsave} a newer one of the running match, for a player who comes back.
+	 */
+	public com.badlogic.gdx.files.FileHandle savedGame() {
+		return usesRejoinSave() ? this.newerSave : this.firstSave;
+	}
+
+	/** A server without a player hands out the saves; else they are named on the command line. */
+	private void findSaves() {
+		this.firstSave = file("warsmash.lan.loadsave");
+		this.newerSave = file("warsmash.lan.rejoinsave");
+		if (!LanSaves.served(this.setup.header) || (System.getProperty("warsmash.lan.host") != null)) {
+			return;
+		}
+		final net.warsmash.lan.RejoinKey key = this.client.rejoinKey();
+		final String address = (key == null) || (key.host() == null) ? "127.0.0.1"
+				: key.host().substring(0, key.host().lastIndexOf(':'));
+		try {
+			this.firstSave = handle(LanSaves.start(this.setup.header, address));
+		}
+		catch (final IOException e) {
+			throw new IllegalStateException("Cannot get the save this match goes on from", e);
+		}
+		if (this.rejoin && (this.resyncKind != LanProtocol.RESYNC_DESYNC)) {
+			this.newerSave = handle(LanSaves.newest(this.setup.header, address));
+		}
+	}
+
+	private static com.badlogic.gdx.files.FileHandle handle(final java.io.File file) {
+		return file == null ? null : com.badlogic.gdx.Gdx.files.absolute(file.getAbsolutePath());
+	}
+
+	/** Not for a game played again after a desync: the save may be of the game that went wrong. */
+	private boolean usesRejoinSave() {
+		return this.rejoin && (this.resyncKind != LanProtocol.RESYNC_DESYNC) && (this.newerSave != null);
+	}
+
+	private static com.badlogic.gdx.files.FileHandle file(final String property) {
+		final String path = System.getProperty(property, "");
+		return path.isEmpty() ? null : com.badlogic.gdx.Gdx.files.absolute(path);
+	}
+
+	/** The steps of the match's turns the loaded save has in it already. */
+	int stepsInSave() {
+		if (!usesRejoinSave()) {
+			return 0;
+		}
+		return stepOf(this.newerSave) - (this.firstSave == null ? 0 : stepOf(this.firstSave));
+	}
+
+	private static int stepOf(final com.badlogic.gdx.files.FileHandle save) {
+		try {
+			return Math.round(com.etheller.warsmash.viewer5.handlers.w3x.save.SavedGame.readHeader(save).gameTime
+					/ com.etheller.warsmash.util.WarsmashConstants.SIMULATION_STEP_TIME);
+		}
+		catch (final IOException e) {
+			throw new IllegalStateException("Cannot read the save " + save.name(), e);
+		}
 	}
 
 	public LanGameSetup setup() {
@@ -300,6 +365,7 @@ public final class LanGameStart {
 		if (this.client.isInGame()) {
 			listener.onGo();
 		}
+		play().hostedByWatcher(this.client.hostId());
 		if ((this.client.hostId() != LanProtocol.NO_PARTICIPANT) && (this.client.hostId() != play().currentHost())) {
 			listener.onHostChanged(this.client.hostId(), 0);
 		}

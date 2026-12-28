@@ -86,6 +86,8 @@ public final class LanLobbyView {
 	public int ownerId = LanProtocol.NO_PARTICIPANT;
 	public int myId = LanProtocol.NO_PARTICIPANT;
 	public boolean iAmHost;
+	/** This player sets the computers and closes seats: as the host, or because the host is a server that only watches. */
+	public boolean managesSeats;
 	public int humans;
 	public int readyHumans;
 	public int computers;
@@ -113,6 +115,13 @@ public final class LanLobbyView {
 		view.ownerId = state.ownerId;
 		view.myId = myId;
 		view.iAmHost = (myId != LanProtocol.NO_PARTICIPANT) && (state.ownerId == myId);
+		boolean watchedByHost = false;
+		boolean iWatch = false;
+		for (final LanData.ObserverInfo o : state.observers) {
+			watchedByHost |= (o.participantId == state.ownerId) && (o.role == LanProtocol.ROLE_REFEREE);
+			iWatch |= o.participantId == myId;
+		}
+		view.managesSeats = view.iAmHost || (watchedByHost && !iWatch && (myId != LanProtocol.NO_PARTICIPANT));
 		view.canWatch = state.options.observers != LanProtocol.OBSERVERS_NONE;
 		int offered = 0;
 		for (final LanData.SlotInfo s : state.slots) {
@@ -168,19 +177,19 @@ public final class LanLobbyView {
 				row.computerLevel = s.computerLevel;
 				row.name = LanText.computer(s.computerLevel);
 				// A computer the map makes is the map's: the host sets its colour and handicap only.
-				row.hostMenu = view.iAmHost && ((s.fixed & LanData.SlotInfo.FIXED_CONTROLLER) == 0);
-				row.editable = view.iAmHost;
+				row.hostMenu = view.managesSeats && ((s.fixed & LanData.SlotInfo.FIXED_CONTROLLER) == 0);
+				row.editable = view.managesSeats;
 				view.computers++;
 				break;
 			case LanProtocol.SLOT_CLOSED:
 				row.kind = CLOSED;
 				row.name = LanText.slotClosed();
-				row.hostMenu = view.iAmHost;
+				row.hostMenu = view.managesSeats;
 				break;
 			default:
 				row.kind = OPEN;
 				row.name = LanText.slotOpen();
-				row.hostMenu = view.iAmHost;
+				row.hostMenu = view.managesSeats;
 				row.takeable = myId != LanProtocol.NO_PARTICIPANT;
 				break;
 			}
@@ -256,7 +265,7 @@ public final class LanLobbyView {
 		if (row.you) {
 			model.slotRequest(row.slot, race, team, color, handicap);
 		}
-		else if ((row.kind == COMPUTER) && this.iAmHost) {
+		else if ((row.kind == COMPUTER) && this.managesSeats) {
 			model.hostSetup(row.slot, race, team, color, handicap);
 		}
 	}

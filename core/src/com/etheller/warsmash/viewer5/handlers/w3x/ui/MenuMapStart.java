@@ -412,6 +412,12 @@ final class MenuMapStart {
 				&& (Gdx.graphics.isGL30Available() || Gdx.graphics.supportsExtension("GL_ARB_texture_compression_rgtc")));
 		viewer.setCampaign(this.campaign, this.reforgedCampaign);
 		viewer.setCampaignGame(isCampaignGame(mapFilename));
+		// LOCAL CHANGE: a LAN game that goes on from a save, which every machine loads.
+		final LanGameStart savedLan = this.menu.beginGameInformation.lan;
+		if ((savedLan != null) && (savedLan.savedGame() != null)) {
+			this.pendingSavedGame = savedLan.savedGame();
+			this.pendingSavedGameByScript = false;
+		}
 		final boolean loadingSavedGame = this.pendingSavedGame != null;
 		viewer.setSavedGameToLoad(this.pendingSavedGame, this.pendingSavedGameByScript);
 		setPendingLoad(null, false);

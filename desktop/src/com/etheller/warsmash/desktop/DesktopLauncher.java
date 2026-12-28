@@ -171,6 +171,12 @@ public class DesktopLauncher {
 				launcherMode = true;
 			}
 		}
+		// LOCAL CHANGE: the size of the window, as 1600x900.
+		final String size = System.getProperty("warsmash.window", "");
+		if (window && size.matches("\\d+x\\d+")) {
+			config.width = Integer.parseInt(size.substring(0, size.indexOf('x')));
+			config.height = Integer.parseInt(size.substring(size.indexOf('x') + 1));
+		}
 		if (!noLogs) {
 			new File("Logs").mkdir();
 			try {
@@ -269,6 +275,15 @@ public class DesktopLauncher {
 								menu.showMapLoadError();
 							}
 						});
+					}
+					// LOCAL CHANGE: a LAN game in the window from the options of LanHeadless, and a save to go on from.
+					else if ((finalFileToLoad != null) && com.etheller.warsmash.lan.LanHeadless.requested()) {
+						menuScreen.whenLoaded(menu -> com.etheller.warsmash.lan.LanHeadless.begin(menu, finalFileToLoad,
+								finalComputerSlots));
+					}
+					else if ((finalFileToLoad != null) && !System.getProperty("warsmash.loadsave", "").isEmpty()) {
+						menuScreen.startMap(finalFileToLoad, finalComputerSlots,
+								Gdx.files.absolute(System.getProperty("warsmash.loadsave")), false);
 					}
 					else if (finalFileToLoad != null) {
 						menuScreen.startMap(finalFileToLoad, finalComputerSlots);

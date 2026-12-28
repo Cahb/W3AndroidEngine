@@ -514,6 +514,7 @@ public final class LanLauncherModel {
 
 	/** Once per frame: the clock of the flash, the countdown, the list of games. */
 	public void update(final float deltaTime) {
+		goBack();
 		this.attention.update(deltaTime);
 		if (this.mode == Mode.COUNTDOWN) {
 			this.countdownLeft = Math.max(0, this.countdownLeft - deltaTime);
@@ -694,6 +695,7 @@ public final class LanLauncherModel {
 		if (inSession()) {
 			return;
 		}
+		this.joinedAt = address;
 		stopBrowsing();
 		try {
 			final LanSession s = newSession();
@@ -1038,6 +1040,14 @@ public final class LanLauncherModel {
 		final LanClient client = client();
 		final String trimmed = text == null ? "" : text.trim();
 		if ((client != null) && !trimmed.isEmpty()) {
+			// LOCAL CHANGE: "/ready" in the lobby's chat is the Ready button, "/unready" takes it back.
+			final String word = trimmed.toLowerCase(java.util.Locale.ROOT);
+			if (word.matches("[/-]?(ready|go)")) {
+				setReady(true);
+			}
+			else if (word.matches("[/-]?unready")) {
+				setReady(false);
+			}
 			client.chat(LanProtocol.CHAT_ALL, trimmed.length() > LanProtocol.MAX_CHAT
 					? trimmed.substring(0, LanProtocol.MAX_CHAT) : trimmed);
 		}
@@ -1057,6 +1067,7 @@ public final class LanLauncherModel {
 		if (client != null) {
 			client.leave(LanProtocol.LEAVE_NORMAL);
 		}
+		stopGoingBack();
 		endSession();
 		setMode(Mode.JOIN);
 		startBrowsing();
@@ -1070,10 +1081,63 @@ public final class LanLauncherModel {
 		pageHidden();
 	}
 
-	/** The game ended and the launcher is back: the session closes and the Join Game page shows. */
+	/**
+	 * The game ended and the launcher is back: the session closes and the Join Game page shows. When the host said that
+	 * a lobby follows, it is entered as soon as it is open.
+	 */
 	public void gameEnded() {
 		endSession();
 		setMode(Mode.JOIN);
+		if (this.backTo != null) {
+			this.backUntil = LanLoop.nowMs() + BACK_WITHIN_MS;
+			this.backNext = LanLoop.nowMs() + BACK_EVERY_MS;
+			this.error = null;
+		}
+	}
+
+	/** LOCAL CHANGE: where this player last joined, and where the lobby opens again after a match; null for nowhere. */
+	private InetSocketAddress joinedAt;
+	private InetSocketAddress backTo;
+	private long backUntil;
+	private long backNext;
+	private static final long BACK_WITHIN_MS = 90000;
+	private static final long BACK_EVERY_MS = 1000;
+
+	/** Whether the match ended to go back to its lobby, and that one is not entered yet. */
+	public boolean isGoingBack() {
+		return this.backTo != null;
+	}
+
+	private void goBack() {
+		if ((this.backTo == null) || inSession() || (this.backUntil == 0)) {
+			return;
+		}
+		final long now = LanLoop.nowMs();
+		if (now > this.backUntil) {
+			stopGoingBack();
+			this.error = LanText.connectFailed();
+			startBrowsing();
+		}
+		else if (now >= this.backNext) {
+			this.backNext = now + BACK_EVERY_MS;
+			connect(this.backTo, null);
+		}
+	}
+
+	private void stopGoingBack() {
+		this.backTo = null;
+		this.backUntil = 0;
+	}
+
+	/** The next lobby is not open yet: it is asked again in a moment. */
+	private boolean triesAgain() {
+		if ((this.backTo == null) || (this.backUntil == 0) || this.welcomed) {
+			return false;
+		}
+		endSession();
+		setMode(Mode.JOIN);
+		this.backNext = LanLoop.nowMs() + BACK_EVERY_MS;
+		return true;
 	}
 
 	/** The game started from the lobby could not be started by the engine. */
@@ -1224,6 +1288,7 @@ public final class LanLauncherModel {
 		public void onWelcome(final LanMessages.Welcome welcome) {
 			LanLauncherModel.this.connecting = false;
 			LanLauncherModel.this.welcomed = true;
+			stopGoingBack();
 			setMode(welcome.gameState == LanProtocol.STATE_LOBBY ? Mode.LOBBY : Mode.REJOIN);
 			LanLauncherModel.this.ipError = null;
 			if (!LanLauncherModel.this.hosting) {
@@ -1270,6 +1335,10 @@ public final class LanLauncherModel {
 
 		@Override
 		public void onReject(final LanMessages.Reject reject) {
+			if ((reject.reason == LanProtocol.REJECT_STARTED) && triesAgain()) {
+				return;
+			}
+			stopGoingBack();
 			final String text = LanText.reject(reject);
 			final boolean fromIp = LanLauncherModel.this.askedByIp;
 			endSession();
@@ -1292,6 +1361,9 @@ public final class LanLauncherModel {
 		@Override
 		public void onDisconnected(final String reason) {
 			if (LanLauncherModel.this.session == null) {
+				return;
+			}
+			if (triesAgain()) {
 				return;
 			}
 			final boolean before = !LanLauncherModel.this.welcomed;
@@ -1336,6 +1408,13 @@ public final class LanLauncherModel {
 			LanLauncherModel.this.setup = start;
 			LanLauncherModel.this.setMode(Mode.LOADING);
 			startGame(start);
+		}
+
+		@Override
+		public void onGameEnd(final int reason) {
+			if (reason == LanProtocol.END_TO_LOBBY) {
+				LanLauncherModel.this.backTo = LanLauncherModel.this.joinedAt;
+			}
 		}
 
 		@Override

@@ -41,6 +41,7 @@ import net.warsmash.lan.transport.LanFaultInjector;
  * (the Android test entry, which has no -steps; see {@link LanProperties});</li>
  * <li>-Dwarsmash.lan.auto=1 takes a seat, says ready, and as the host starts the game when
  * -Dwarsmash.lan.players (default 2) humans are ready;</li>
+ * <li>-Dwarsmash.lan.readywith=&lt;n&gt;: with .auto, says ready only once n humans are in the lobby;</li>
  * <li>-Dwarsmash.lan.name, .race (0 random, 1..4), .team, .color: the player's own lobby settings;</li>
  * <li>-Dwarsmash.lan.turnms (host: the length of a turn, default 100), .synclimit, .countdown (ms), .exitdelay (ms the
  * program waits before it ends, so the others get the turns already sent);</li>
@@ -73,16 +74,19 @@ import net.warsmash.lan.transport.LanFaultInjector;
  * </ul>
  */
 public final class LanHeadless {
+	/** LOCAL TEST CHANGE: how far a bot sends its units. */
+	private static final float BOT_RANGE = Integer.getInteger("warsmash.lan.botrange", 1600);
 	private static LanHeadless active;
 
 	private MenuUI menu;
-	private final String mapFile;
+	/** The lobby's map; a server's may change while the lobby is open. */
+	private volatile String mapFile;
 	private final String computerSlots;
 	private volatile boolean hosting;
 	private final boolean auto;
 	private final int lobbyQuit;
 	private boolean lobbyQuitDone;
-	private final int humans;
+	private int humans;
 	private final DataSource data;
 	private final LanSession session;
 	private LanGameStart start;
@@ -119,6 +123,14 @@ public final class LanHeadless {
 	private String chatText = "";
 	private boolean resultLogged;
 	private boolean slotsClosed;
+	/** Hosts and watches without a player of its own; ends when the last player is gone. */
+	private boolean server;
+	private int aloneSince = -1;
+	private boolean decided;
+	private String saidLast = "";
+	private int seatsToldTo;
+	/** The seats of the save a server goes on from, by player name, and the numbers of them. */
+	private final java.util.TreeMap<Integer, String> savedSeats = new java.util.TreeMap<>();
 	private int dumpAt = Integer.getInteger("warsmash.lan.dump", -1);
 	private volatile long catchUpSince;
 
@@ -202,6 +214,7 @@ public final class LanHeadless {
 		this.mapFile = mapFile;
 		this.computerSlots = computerSlots;
 		this.hosting = System.getProperty("warsmash.lan.host") != null;
+		this.server = this.hosting && "referee".equals(System.getProperty("warsmash.lan.role", ""));
 		this.lobbyQuit = Integer.getInteger("warsmash.lan.lobbyquit", 0);
 		this.auto = Boolean.parseBoolean(System.getProperty("warsmash.lan.auto", "false"))
 				|| "1".equals(System.getProperty("warsmash.lan.auto"));
@@ -266,7 +279,33 @@ public final class LanHeadless {
 			final LanHost.Config hc = baseHostConfig();
 			hc.options.gameName = "Headless";
 			hc.options.observers = LanProtocol.OBSERVERS_REFEREES;
+			if (this.server) {
+				hc.options.gameName = System.getProperty("warsmash.lan.game", "Server");
+				readSavedSeats();
+				hc.keptSeats = keptSeats();
+				ServerLink.setMatchChat(this::saidInMatch);
+				watchMapFile();
+				ServerLink.listen(line -> com.badlogic.gdx.Gdx.app.postRunnable(() -> serverCommand(line)));
+				final int savesPort = LanSaves.serve(
+						java.nio.file.Paths.get(System.getProperty("warsmash.autosave.share", ".")),
+						Integer.getInteger("warsmash.lan.savesport", 6130));
+				hc.header = () -> {
+					// asked when the match starts: the save may have been chosen in the lobby
+					final String save = System.getProperty("warsmash.lan.loadsave");
+					try {
+						return LanSaves.header(LanGameStart.header(), savesPort, save == null ? null : new File(save));
+					}
+					catch (final IOException e) {
+						throw new IllegalStateException(e);
+					}
+				};
+			}
 			hc.map = details.info;
+			if (this.server) {
+				// who lacks the map gets it from here
+				hc.mapFile = new File(this.mapFile);
+				hc.map.sha256 = net.warsmash.lan.maps.MapHash.compute(hc.mapFile).sha256;
+			}
 			hc.maxSlots = details.playerSlots;
 			hc.playerMask = details.playerMask;
 			hc.seats = details.seats;
@@ -405,6 +444,30 @@ public final class LanHeadless {
 		@Override
 		public void onLobby(final LanMessages.LobbyState lobby) {
 			lobbyChanged(lobby);
+		}
+
+		@Override
+		public void onChat(final LanMessages.Chat chat) {
+			// what a player asks of the server, as "saves" or "load 2", is answered by the program that has the saves
+			if (LanHeadless.this.server && (LanHeadless.this.start == null)
+					&& (chat.from != LanHeadless.this.session.client().participantId())) {
+				String name = "?";
+				if (LanHeadless.this.lastLobby != null) {
+					for (final SlotInfo s : LanHeadless.this.lastLobby.slots) {
+						if ((s.kind == LanProtocol.SLOT_HUMAN) && (s.participantId == chat.from)) {
+							name = s.name.replace('\t', ' ');
+						}
+					}
+				}
+				ServerLink.tell("chat " + name + "\t" + chat.text);
+				final String text = chat.text.trim().toLowerCase(java.util.Locale.ROOT);
+				if (text.matches("[/-]?start")) {
+					com.badlogic.gdx.Gdx.app.postRunnable(LanHeadless.this::startMatch);
+				}
+				else if (text.matches("[/-]?(saves|new|maps|help|load\\s+\\d{1,4})|[/-](maps?|load)(\\s.*)?")) {
+					ServerLink.tell("ask " + text.replaceFirst("^[/-]", ""));
+				}
+			}
 		}
 
 		@Override
@@ -564,6 +627,10 @@ public final class LanHeadless {
 				computers++;
 			}
 		}
+		if (this.auto && this.server) {
+			serverLobby(lobby);
+			return;
+		}
 		if (!this.auto || (mine == null)) {
 			return;
 		}
@@ -597,7 +664,9 @@ public final class LanHeadless {
 			}
 		}
 		if (!mine.ready) {
-			client.setReady(true);
+			if (humanSlots >= Integer.getInteger("warsmash.lan.readywith", 1)) {
+				client.setReady(true);
+			}
 			return;
 		}
 		if (this.hosting && this.lobbyQuit > 0 && !this.lobbyQuitDone && humanSlots >= this.lobbyQuit
@@ -635,7 +704,380 @@ public final class LanHeadless {
 		}
 	}
 
+	private LanMessages.LobbyState lastLobby;
+	private boolean quitting;
+
+	/** Who is in the lobby, for the server's page: slot, ready or not, name. */
+	private static void tellLobby(final LanMessages.LobbyState lobby) {
+		final StringBuilder line = new StringBuilder("lobby");
+		for (final SlotInfo s : lobby.slots) {
+			if (s.kind == LanProtocol.SLOT_HUMAN) {
+				line.append('\t').append(s.index).append(' ').append(s.ready ? "ready" : "waiting").append(' ').append(s.name);
+			}
+		}
+		ServerLink.tell(line.toString());
+	}
+
+	/** What the program that keeps this server up wants done; on the game's thread. */
+	private void serverCommand(final String line) {
+		try {
+			obey(line);
+		}
+		catch (final RuntimeException e) {
+			// a command that fails must not end the match of others
+			Log.error("SERVER: " + line + ": " + e);
+			ServerLink.tell("note It did not work: " + e);
+		}
+	}
+
+	private void obey(final String line) {
+		final int space = line.indexOf(' ');
+		final String word = space < 0 ? line : line.substring(0, space);
+		final String rest = space < 0 ? "" : line.substring(space + 1);
+		if ("say".equals(word)) {
+			this.session.client().chat(LanProtocol.CHAT_ALL, rest.substring(0, Math.min(rest.length(), LanProtocol.MAX_CHAT)));
+		}
+		else if ("kick".equals(word) && (this.start == null)) {
+			this.session.client().hostSlot(Integer.parseInt(rest), LanProtocol.ACTION_KICK, 0);
+		}
+		else if ("use".equals(word) && (this.start == null)) {
+			use(rest);
+		}
+		else if ("start".equals(word)) {
+			startMatch();
+		}
+		else if ("save".equals(word) && !isInMatch()) {
+			ServerLink.tell("note No match to save, or it is still loading.");
+		}
+		else if ("save".equals(word)) {
+			this.start.turnManager().saveNow(saved -> ServerLink.tell(saved ? "note Saved." : "note Saving failed."));
+		}
+		else if (ServerLink.QUIT.equals(word)) {
+			quit(false);
+		}
+		else if (ServerLink.TO_LOBBY.equals(word)) {
+			quit(true);
+		}
+	}
+
+	/**
+	 * What the match will be: the map's file and, after a tab, the save it goes on from, if any. Everybody stays in the
+	 * lobby; nothing changes when the players do not fit on the map.
+	 */
+	private void use(final String choice) {
+		final String[] parts = choice.split("\t", -1);
+		final String map = parts[0];
+		final String save = parts.length > 1 ? parts[1] : "";
+		final String version = versionOf(map);
+		final boolean sameMap = map.equals(this.mapFile) && version.equals(this.mapVersion);
+		try {
+			if (!sameMap) {
+				final LanGameStart.MapDetails details = LanGameStart.mapDetails(this.data, map);
+				final File file = new File(map);
+				details.info.sha256 = net.warsmash.lan.maps.MapHash.compute(file).sha256;
+				if (!this.session.host().changeMap(details.info, file, details.playerSlots, details.playerMask,
+						details.seats, false)) {
+					ServerLink.tell("unused This map has too few slots for everybody here.");
+					return;
+				}
+				this.mapFile = map;
+				this.mapVersion = version;
+			}
+		}
+		catch (final IOException | RuntimeException e) {
+			Log.error(e);
+			ServerLink.tell("unused This map cannot be used: " + e.getMessage());
+			return;
+		}
+		if (save.isEmpty()) {
+			System.clearProperty("warsmash.lan.loadsave");
+		}
+		else {
+			System.setProperty("warsmash.lan.loadsave", save);
+		}
+		this.savedSeats.clear();
+		this.seatsToldTo = 0;
+		this.saidLast = "";
+		try {
+			readSavedSeats();
+		}
+		catch (final IOException e) {
+			Log.error("SERVER: cannot read the seats: " + e);
+		}
+		ServerLink.tell("used");
+		say(save.isEmpty() ? "Map: " + new File(this.mapFile).getName() : "It goes on from a save.");
+		// another map takes everybody's ready back, and that lobby is told of in a moment
+		if (sameMap && (this.lastLobby != null)) {
+			serverLobby(this.lastLobby);
+		}
+	}
+
+	/** Which file the lobby offers: a map may be replaced by a newer one of the same name while it is chosen. */
+	private volatile String mapVersion = "";
+
+	private static String versionOf(final String map) {
+		final File file = new File(map);
+		return file.length() + " " + file.lastModified();
+	}
+
+	/** Offers the lobby's map again when its file was replaced, once nobody writes to it any more. */
+	private void watchMapFile() {
+		this.mapVersion = versionOf(this.mapFile);
+		final java.util.Timer timer = new java.util.Timer("server-map", true);
+		timer.schedule(new java.util.TimerTask() {
+			private String before = LanHeadless.this.mapVersion;
+
+			@Override
+			public void run() {
+				if (LanHeadless.this.start != null) {
+					cancel();
+					return;
+				}
+				final String now = versionOf(LanHeadless.this.mapFile);
+				final boolean settled = now.equals(this.before) && new File(LanHeadless.this.mapFile).isFile();
+				this.before = now;
+				if (settled && !now.equals(LanHeadless.this.mapVersion)) {
+					com.badlogic.gdx.Gdx.app.postRunnable(() -> offerNewVersion(now));
+				}
+			}
+		}, 2000, 2000);
+	}
+
+	private void offerNewVersion(final String version) {
+		if ((this.start != null) || version.equals(this.mapVersion)) {
+			return;
+		}
+		ServerLink.tell("note The map's file has changed, the lobby gets the new one.");
+		final String save = System.getProperty("warsmash.lan.loadsave");
+		use(this.mapFile + "\t" + (save == null ? "" : save));
+		// one that cannot be read is told of once, not every two seconds
+		this.mapVersion = version;
+	}
+
+	private void say(final String text) {
+		this.session.client().chat(LanProtocol.CHAT_ALL, text.substring(0, Math.min(text.length(), LanProtocol.MAX_CHAT)));
+	}
+
+	/** Starts the match, if everybody is ready. */
+	private void startMatch() {
+		if ((this.start != null) || (this.lastLobby == null)) {
+			return;
+		}
+		int players = 0;
+		boolean seated = true;
+		final List<String> waiting = new ArrayList<String>();
+		for (final SlotInfo s : this.lastLobby.slots) {
+			if (s.kind == LanProtocol.SLOT_HUMAN) {
+				players++;
+				seated &= this.savedSeats.isEmpty() || this.savedSeats.containsKey(s.index);
+				if (!s.ready) {
+					waiting.add(s.name);
+				}
+			}
+		}
+		if (players == 0) {
+			ServerLink.tell("note Nobody is in the lobby.");
+		}
+		else if (!waiting.isEmpty()) {
+			say("Not ready: " + String.join(", ", waiting));
+		}
+		else if (!seated) {
+			say("Somebody sits in a slot the save lacks.");
+		}
+		else {
+			this.session.client().requestStart();
+		}
+	}
+
+	/** Who wants to go back to the lobby, by slot. */
+	private final java.util.TreeSet<Integer> lobbyVotes = new java.util.TreeSet<Integer>();
+
+	/** A line of a match's chat: /lobby is a vote to end it and go back. */
+	private void saidInMatch(final int slot, final String text) {
+		if (!text.trim().toLowerCase(java.util.Locale.ROOT).matches("[/-](lobby|lobby-vote)") || !isInMatch() || this.quitting) {
+			return;
+		}
+		if (this.lobbyVotes.add(slot)) {
+			countLobbyVotes(true);
+		}
+	}
+
+	/** The players away or gone have no say, so that one lost link does not keep the others here. */
+	private void countLobbyVotes(final boolean tell) {
+		if (this.lobbyVotes.isEmpty() || this.quitting) {
+			return;
+		}
+		int voters = 0;
+		int votes = 0;
+		for (final net.warsmash.lan.protocol.LanData.ParticipantInfo p : this.start.setup().participants) {
+			if ((p.role == LanProtocol.ROLE_PLAYER) && isPlaying(p.id)) {
+				voters++;
+				votes += this.lobbyVotes.contains(p.slot) ? 1 : 0;
+			}
+		}
+		if ((voters > 0) && (votes == voters)) {
+			say("Everybody agreed. Saving, then back to the lobby.");
+			quit(true);
+		}
+		else if (tell) {
+			say("Back to the lobby: " + votes + " of " + voters + ". Type /lobby to agree.");
+		}
+	}
+
+	private boolean isPlaying(final int participant) {
+		final int state = this.start.play().presenceOf(participant);
+		return (state == LanProtocol.PRESENCE_PLAYING) || (state == LanProtocol.PRESENCE_REJOINING);
+	}
+
+	private boolean isInMatch() {
+		return (this.start != null) && (this.start.turnManager() != null) && !this.stopping;
+	}
+
+	/**
+	 * Ends the program, a running match only once it is saved; it ends for its players too, who come back to the lobby
+	 * of the next one when {@code toLobby} says so.
+	 */
+	private void quit(final boolean toLobby) {
+		if (this.quitting) {
+			return;
+		}
+		this.quitting = true;
+		if (toLobby && (this.start != null)) {
+			ServerLink.tell("to lobby");
+		}
+		final Runnable end = () -> com.badlogic.gdx.Gdx.app.postRunnable(() -> {
+			if (this.start != null) {
+				this.session.host().endForAll(toLobby ? LanProtocol.END_TO_LOBBY : LanProtocol.END_OVER);
+			}
+			stopGame(this.ticks);
+		});
+		if (!isInMatch()) {
+			end.run();
+			return;
+		}
+		final java.util.concurrent.atomic.AtomicBoolean ended = new java.util.concurrent.atomic.AtomicBoolean();
+		final Runnable once = () -> {
+			if (ended.compareAndSet(false, true)) {
+				end.run();
+			}
+		};
+		this.start.turnManager().saveNow(saved -> once.run());
+		// a paused match makes no step to save at
+		final java.util.Timer timer = new java.util.Timer("server-quit", true);
+		timer.schedule(new java.util.TimerTask() {
+			@Override
+			public void run() {
+				once.run();
+			}
+		}, 15000);
+	}
+
+	/** A server's lobby: however many are in, the match starts once each of them has a seat and is ready. */
+	private void serverLobby(final LanMessages.LobbyState lobby) {
+		this.lastLobby = lobby;
+		tellLobby(lobby);
+		final List<String> waiting = new ArrayList<String>();
+		int ready = 0;
+		int players = 0;
+		for (final SlotInfo s : lobby.slots) {
+			if (s.kind == LanProtocol.SLOT_HUMAN) {
+				players++;
+				if (s.ready) {
+					ready++;
+				}
+				else {
+					waiting.add(s.name);
+				}
+			}
+		}
+		if (players == 0) {
+			this.saidLast = "";
+			return;
+		}
+		// one short line each: the lobby's chat cuts what does not fit
+		final List<String> say = new ArrayList<String>();
+		say.add(ready + "/" + players + " ready" + (waiting.isEmpty() ? ". Type /start" : ", not yet: " + String.join(", ", waiting)));
+		if (players > this.seatsToldTo) {
+			say.add("Pick a slot, then type /ready");
+			say.add("Other map or save: /maps, /saves");
+		}
+		if (!this.savedSeats.isEmpty() && (players > this.seatsToldTo)) {
+			say.add("Going on from a save. Take your old slot:");
+			String line = "";
+			for (final java.util.Map.Entry<Integer, String> e : this.savedSeats.entrySet()) {
+				final String seat = (e.getKey() + 1) + " " + e.getValue();
+				if ((line.length() + seat.length()) > 34) {
+					say.add(line);
+					line = "";
+				}
+				line += (line.isEmpty() ? "" : ", ") + seat;
+			}
+			say.add(line);
+		}
+		this.seatsToldTo = players;
+		final String all = String.join(" | ", say);
+		if (!all.equals(this.saidLast)) {
+			this.saidLast = all;
+			Log.warn("SERVER: " + all);
+			for (final String line : say) {
+				this.session.client().chat(LanProtocol.CHAT_ALL,
+						line.substring(0, Math.min(line.length(), LanProtocol.MAX_CHAT)));
+			}
+		}
+		if (waiting.isEmpty() && "1".equals(System.getProperty("warsmash.lan.startself"))) {
+			// for tests with nobody there to type it
+			startMatch();
+		}
+	}
+
+	/** Where everybody sat in the match before, so that they sit there again: "slot name" lines. */
+	private static java.util.Map<String, Integer> keptSeats() throws IOException {
+		final java.util.Map<String, Integer> seats = new java.util.HashMap<String, Integer>();
+		final String file = System.getProperty("warsmash.lan.keepseats");
+		if (file != null) {
+			for (final String line : java.nio.file.Files.readAllLines(java.nio.file.Paths.get(file))) {
+				final int space = line.indexOf(' ');
+				seats.put(line.substring(space + 1), Integer.parseInt(line.substring(0, space)));
+			}
+		}
+		return seats;
+	}
+
+	private void readSavedSeats() throws IOException {
+		final java.nio.file.Path file = java.nio.file.Paths.get(System.getProperty("warsmash.autosave.share", "."), "seats.txt");
+		if ((System.getProperty("warsmash.lan.loadsave") == null) || !java.nio.file.Files.exists(file)) {
+			return;
+		}
+		for (final String line : java.nio.file.Files.readAllLines(file)) {
+			final int space = line.indexOf(' ');
+			if (space > 0) {
+				this.savedSeats.put(Integer.parseInt(line.substring(0, space)), line.substring(space + 1));
+			}
+		}
+	}
+
+	private void writeSeats(final LanGameSetup setup) {
+		final List<String> lines = new ArrayList<String>();
+		for (final SlotInfo s : setup.slots) {
+			if (s.kind == LanProtocol.SLOT_HUMAN) {
+				lines.add(s.index + " " + s.name);
+			}
+		}
+		try {
+			java.nio.file.Files.write(java.nio.file.Paths.get(System.getProperty("warsmash.autosave.share", "."), "seats.txt"),
+					lines);
+		}
+		catch (final IOException e) {
+			Log.error("SERVER: cannot note the seats: " + e);
+		}
+		Log.warn("SERVER: match begins with " + lines.size() + " players");
+		ServerLink.tell("begins");
+	}
+
 	private void started(final LanGameSetup setup) {
+		if (this.server) {
+			writeSeats(setup);
+		}
 		Log.warn("LAN: start, seed " + setup.seed + ", " + setup.slots.size() + " slots");
 		try {
 			if (!LanGameStart.sameMap(this.data, this.mapFile, setup.map)) {
@@ -772,6 +1214,9 @@ public final class LanHeadless {
 				this.start.commandSender().chatMessage(0, -1, this.chatText);
 			}
 		}
+		if (this.server && !this.stopping && (tick % 20 == 0)) {
+			watchPlayers(tick);
+		}
 		final String result = this.resultLogged ? "" : localResult();
 		if (!this.resultLogged && !"none".equals(result) && !"NEUTRAL".equals(result)) {
 			this.resultLogged = true;
@@ -802,6 +1247,43 @@ public final class LanHeadless {
 		}
 		if ((this.botInterval > 0) && ((tick % this.botInterval) == 0) && (tick > 0) && !replaying) {
 			bot();
+		}
+	}
+
+	/** For a server: the match ends here when no player is left in it, or all of them have been away for a while. */
+	private void watchPlayers(final int tick) {
+		boolean playing = false;
+		boolean away = false;
+		boolean undecided = false;
+		final StringBuilder who = new StringBuilder("match " + tick);
+		for (final net.warsmash.lan.protocol.LanData.ParticipantInfo p : this.start.setup().participants) {
+			if (p.role != LanProtocol.ROLE_PLAYER) {
+				continue;
+			}
+			final int state = this.start.play().presenceOf(p.id);
+			final boolean plays = isPlaying(p.id);
+			playing |= plays;
+			who.append('\t').append(p.slot).append(' ').append(plays ? "playing" : state == LanProtocol.PRESENCE_ABSENT ? "away" : "left")
+					.append(' ').append(p.name);
+			away |= state == LanProtocol.PRESENCE_ABSENT;
+			// Leaving gives a result too: only what those still playing have says whether the map ended the match.
+			undecided |= plays && (this.start.turnManager().simulation().getPlayer(p.slot).getRemovedResult() == null);
+		}
+		ServerLink.tell(who.toString());
+		countLobbyVotes(false);
+		if (playing) {
+			this.decided = !undecided;
+			this.aloneSince = -1;
+			return;
+		}
+		if (this.aloneSince < 0) {
+			this.aloneSince = tick;
+			Log.warn("SERVER: no player is in the game any more at step " + tick);
+		}
+		if (!away || ((tick - this.aloneSince) >= Integer.getInteger("warsmash.lan.alonesteps", 1200))) {
+			Log.warn("SERVER: match over at step " + tick + (this.decided ? ", decided" : ", unfinished"));
+			ServerLink.tell("over " + (this.decided ? "decided" : "unfinished"));
+			stopGame(tick);
 		}
 	}
 
@@ -908,8 +1390,8 @@ public final class LanHeadless {
 			return;
 		}
 		final CUnit unit = mine.get(this.botRandom.nextInt(mine.size()));
-		final float x = unit.getX() + ((this.botRandom.nextFloat() - 0.5f) * 1600f);
-		final float y = unit.getY() + ((this.botRandom.nextFloat() - 0.5f) * 1600f);
+		final float x = unit.getX() + ((this.botRandom.nextFloat() - 0.5f) * BOT_RANGE);
+		final float y = unit.getY() + ((this.botRandom.nextFloat() - 0.5f) * BOT_RANGE);
 		final CPlayerUnitOrderListener sender = this.start.commandSender();
 		final AbilityPointTarget point = new AbilityPointTarget(x, y);
 		for (final CAbility ability : unit.getAbilities()) {

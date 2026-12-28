@@ -3,6 +3,7 @@ package com.etheller.warsmash.launcher.lan;
 import java.io.File;
 import java.io.IOException;
 
+import com.badlogic.gdx.Gdx;
 import com.etheller.warsmash.lan.LanGameStart;
 import com.etheller.warsmash.lan.LanSession;
 import com.etheller.warsmash.lan.LanSessions;
@@ -11,6 +12,7 @@ import com.etheller.warsmash.launcher.LauncherLog;
 import com.etheller.warsmash.viewer5.handlers.w3x.ui.MenuUI;
 
 import net.warsmash.lan.client.LanClient;
+import net.warsmash.lan.protocol.LanProtocol;
 
 /** The engine's side of a LAN game the launcher's lobby started: the map this device has, and the host's go. */
 public final class LanLaunch {
@@ -52,6 +54,21 @@ public final class LanLaunch {
 			}
 		});
 		session.setGameListener(start.listener());
+		session.addListener(new LanClient.Listener() {
+			@Override
+			public void onGameEnd(final int reason) {
+				if (reason == LanProtocol.END_TO_LOBBY) {
+					Gdx.app.postRunnable(() -> quitOnceRunning(menu, session));
+				}
+			}
+		});
 		return menu.startLan(start);
+	}
+
+	/** Ends the match on the screen; one that is still loading, as soon as it is there. */
+	private static void quitOnceRunning(final MenuUI menu, final LanSession session) {
+		if (LanSessions.current() == session && !menu.quitRunningGame()) {
+			Gdx.app.postRunnable(() -> quitOnceRunning(menu, session));
+		}
 	}
 }

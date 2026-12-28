@@ -481,7 +481,17 @@ public class MeleeUI implements CUnitStateListener, CommandButtonListener, Comma
 		@Override
 		public void chatMessage(final int playerIndex, final int recipient, final int recipientPlayerIndex,
 				final String message) {
+			if (playerIndex == MeleeUI.this.war3MapViewer.getLocalPlayerIndex()) {
+				MeleeUI.this.war3MapViewer.autoSave.command(message,
+						text -> MeleeUI.this.messages.displayTimedText(0, 0, 5, text));
+			}
 			receivedChat(playerIndex, recipient, recipientPlayerIndex, message);
+			com.etheller.warsmash.lan.ServerLink.said(playerIndex, message);
+			if (recipient == 0) {
+				// a server's page shows what is said to all, never what is said to allies or to one player
+				com.etheller.warsmash.lan.ServerLink.tell("chat "
+						+ MeleeUI.this.war3MapViewer.simulation.getPlayer(playerIndex).getName().replace('\t', ' ') + "\t" + message);
+			}
 		}
 
 		@Override

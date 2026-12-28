@@ -763,6 +763,16 @@ public class MenuUI {
 		return true;
 	}
 
+	/** Ends the match on the screen as its own menu would; false when none is there. */
+	public boolean quitRunningGame() {
+		final com.etheller.warsmash.WarsmashGdxMapScreen running = this.screenManager.getRunningMapScreen();
+		if (running == null) {
+			return false;
+		}
+		running.quitMission();
+		return true;
+	}
+
 	/** The game data a LAN game's players compare before they play together. */
 	public DataSource lanDataSource() {
 		return this.gameData != null ? this.gameData : this.dataSource;

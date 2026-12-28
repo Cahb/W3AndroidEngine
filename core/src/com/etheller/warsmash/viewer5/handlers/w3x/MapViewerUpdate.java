@@ -185,6 +185,9 @@ final class MapViewerUpdate {
 		if (!viewer.gameEnded) {
 			playExtraSteps(viewer, simulationStart);
 		}
+		if (viewer.autoSave != null) {
+			viewer.autoSave.whileWaiting();
+		}
 	}
 
 	/**

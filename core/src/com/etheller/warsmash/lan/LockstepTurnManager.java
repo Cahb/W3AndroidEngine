@@ -179,6 +179,8 @@ public final class LockstepTurnManager implements GameTurnManager {
 	private final ChecksumSteps checksumSteps;
 	private ReplayRecording recording;
 	private int allowedUntil = -1;
+	/** LOCAL CHANGE: steps of the first turns that the loaded save has in it, which are passed over. */
+	private int stepsToSkip;
 	private int turnsApplied;
 	private int checksumTick = -1;
 	private int checksumValue;
@@ -241,6 +243,10 @@ public final class LockstepTurnManager implements GameTurnManager {
 		this.simulation = viewer.simulation;
 		this.viewer = viewer;
 		this.play = start.play();
+		this.stepsToSkip = start.stepsInSave();
+		if (this.stepsToSkip > 0) {
+			Log.warn("LAN: the save has the match's first " + this.stepsToSkip + " steps, which are passed over");
+		}
 	}
 
 	/** Whether the game has ended for this player. */
@@ -325,6 +331,16 @@ public final class LockstepTurnManager implements GameTurnManager {
 	/** Told the step count after each step; tests use it to start their faults at a step. */
 	public void setTickListener(final IntConsumer listener) {
 		this.tickListener = listener;
+	}
+
+	/** Asks for a save at the next step; a game that is not there yet has none. */
+	void saveNow(final java.util.function.Consumer<Boolean> done) {
+		if (this.viewer == null) {
+			done.accept(false);
+		}
+		else {
+			this.viewer.autoSave.saveNow(done);
+		}
 	}
 
 	/** The simulation of a manager made for a viewer. */
@@ -543,6 +559,19 @@ public final class LockstepTurnManager implements GameTurnManager {
 	}
 
 	private void applyTurn(final TurnData turn) {
+		if (this.stepsToSkip > 0) {
+			this.stepsToSkip -= turn.steps;
+			this.turnsApplied++;
+			this.lastTurnNumber = turn.n;
+			return;
+		}
+		if (this.viewer != null) {
+			for (final PresenceEntry change : turn.presence) {
+				if (change.state == LanProtocol.PRESENCE_LEFT) {
+					this.viewer.autoSave.beforeLeaving();
+				}
+			}
+		}
 		final long delay = this.turns.commandDelayNanos(turn);
 		if (delay >= 0) {
 			this.commandDelayNanos = delay;

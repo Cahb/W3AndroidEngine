@@ -105,6 +105,11 @@ public final class HeadlessLauncher {
 		final String[] arg = LaunchArguments.of(arguments);
 		// War3MapViewer reads it once, when its class loads.
 		System.setProperty("warsmash.norender", "true");
+		if ("1".equals(System.getProperty("warsmash.lan.control"))) {
+			// Ctrl-C in the console reaches this program too; the one that started it asks it to save and end
+			sun.misc.Signal.handle(new sun.misc.Signal("INT"), signal -> {
+			});
+		}
 		String fileToLoad = null;
 		String replayToPlay = null;
 		String iniPath = null;

@@ -63,6 +63,9 @@ final class MapViewerSaves {
 	}
 
 	static void runPendingSaveRequests(final War3MapViewer viewer) {
+		if (viewer.autoSave != null) {
+			viewer.autoSave.afterStep();
+		}
 		for (FileHandle file = viewer.pendingSaves.poll(); file != null; file = viewer.pendingSaves.poll()) {
 			// The recorded game made this save; a playback goes on as if it had, without writing over the player's.
 			final boolean saved = viewer.isReplayPlayback() || SavedGame.save(viewer, file);
