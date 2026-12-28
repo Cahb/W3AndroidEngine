@@ -52,7 +52,7 @@ public final class RenderFogGhost {
 		this.usesAltMinimapIcon = this.frameMode ? source.isFrameUsesAltMinimapIcon()
 				: this.unit.isUsesAltMinimapIcon();
 		this.minimapLandmarkKind = this.frameMode ? source.getMinimapLandmarkKind()
-				: RenderUnit.minimapLandmarkKindOf(this.unit);
+				: RenderUnit.minimapLandmarkKindOf(map.simulation, this.unit);
 		this.buildingShadowFile = source.getTypeData().getBuildingShadow();
 		final MdxComplexInstance seen = source.instance;
 		this.instance = (MdxComplexInstance) ((MdxModel) seen.model).addInstance();

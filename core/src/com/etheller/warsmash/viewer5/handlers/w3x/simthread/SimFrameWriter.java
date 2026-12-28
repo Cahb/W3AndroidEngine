@@ -529,7 +529,7 @@ public final class SimFrameWriter implements CSimulation.StepEndListener {
 		state.constructRatio[row] = constructRatio;
 		state.decayTime[row] = boneCorpse ? unit.getEndingDecayTime(game)
 				: (corpse ? unit.getFleshDecayTime(game) : 0f);
-		state.landmark[row] = (byte) landmarkKind(unit);
+		state.landmark[row] = (byte) landmarkKind(game, unit);
 		state.relation[row] = (byte) (local == null ? 0
 				: AllyColorFilter.relation(game, this.localPlayerIndex, state.teamPlayer[row]));
 		state.level[row] = unit.getUnitType().getLevel();
@@ -538,7 +538,7 @@ public final class SimFrameWriter implements CSimulation.StepEndListener {
 	}
 
 	/** The minimap landmark the unit is (see {@code RenderUnit.LANDMARK_*}), from its abilities and type. */
-	private static int landmarkKind(final CUnit unit) {
+	private static int landmarkKind(final CSimulation game, final CUnit unit) {
 		if (unit.getGoldMineData() != null) {
 			return 1;
 		}
@@ -546,7 +546,7 @@ public final class SimFrameWriter implements CSimulation.StepEndListener {
 		if (overlayed != null) {
 			return overlayed instanceof CAbilityEntangledMine ? 2 : 3;
 		}
-		return unit.getUnitType().isNeutralBuildingShowMinimapIcon() ? 4 : 0;
+		return RenderUnit.showsNeutralBuildingIcon(game, unit) ? 4 : 0;
 	}
 
 	private static int targetClass(final CSimulation game, final CUnit unit, final int owner, final CPlayer local) {
