@@ -546,10 +546,10 @@ public class CommandCardPopulatingAbilityVisitor implements CAbilityVisitor<Void
 		if (this.unit.getPlayerIndex() != this.localPlayerIndex) {
 			boolean controlShared = this.game.getPlayer(this.unit.getPlayerIndex()).hasAlliance(this.localPlayerIndex,
 					CAllianceType.SHARED_CONTROL);
-			if (!controlShared) {
+			if (!controlShared && CAbilityNeutralBuilding.servesPatrons(ability)) {
 				final CAbilityNeutralBuilding neutralBuildingData = this.unit.getNeutralBuildingData();
 				if (neutralBuildingData != null) {
-					final CUnit selectedPlayerUnit = neutralBuildingData.getSelectedPlayerUnit(this.localPlayerIndex);
+					final CUnit selectedPlayerUnit = CAbilityNeutralBuilding.patronOf(this.unit, this.localPlayerIndex);
 					if (selectedPlayerUnit != null) {
 						controlShared = true;
 					} else {

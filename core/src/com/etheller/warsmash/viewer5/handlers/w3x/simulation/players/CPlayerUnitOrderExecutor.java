@@ -34,19 +34,16 @@ public class CPlayerUnitOrderExecutor implements CPlayerUnitOrderListener {
 		this.playerIndex = playerIndex;
 	}
 
-	private boolean sharedControl(final CUnit unit) {
-		boolean controlShared = this.game.getPlayer(unit.getPlayerIndex()).hasAlliance(this.playerIndex,
-				CAllianceType.SHARED_CONTROL);
-		if (!controlShared) {
-			final CAbilityNeutralBuilding neutralBuildingData = unit.getNeutralBuildingData();
-			if (neutralBuildingData != null) {
-				final CUnit selectedPlayerUnit = neutralBuildingData.getSelectedPlayerUnit(this.playerIndex);
-				if (selectedPlayerUnit != null) {
-					controlShared = true;
-				}
-			}
-		}
-		return controlShared;
+	private boolean controls(final CUnit unit) {
+		return (this.playerIndex == unit.getPlayerIndex()) || this.game.getPlayer(unit.getPlayerIndex())
+				.hasAlliance(this.playerIndex, CAllianceType.SHARED_CONTROL);
+	}
+
+	/** Whether the unit takes the order: a shop of another player only sells, and only with a unit beside it. */
+	private boolean takesOrder(final CUnit unit, final int abilityHandleId) {
+		return controls(unit) || ((abilityHandleId != 0)
+				&& CAbilityNeutralBuilding.servesPatrons(this.game.getAbility(abilityHandleId))
+				&& (CAbilityNeutralBuilding.patronOf(unit, this.playerIndex) != null));
 	}
 
 	/** The command card's buttons: a script may have registered for this ability and order. */
@@ -67,7 +64,7 @@ public class CPlayerUnitOrderExecutor implements CPlayerUnitOrderListener {
 		if (unit == null) {
 			return;
 		}
-		if ((this.playerIndex == unit.getPlayerIndex()) || sharedControl(unit)) {
+		if (takesOrder(unit, abilityHandleId)) {
 			noteCommand(unit, abilityHandleId, orderId);
 			unit.order(this.game,
 					new COrderTargetWidget(this.playerIndex, abilityHandleId, orderId, targetHandleId, queue), queue);
@@ -81,7 +78,7 @@ public class CPlayerUnitOrderExecutor implements CPlayerUnitOrderListener {
 		if (unit == null) {
 			return;
 		}
-		if ((this.playerIndex == unit.getPlayerIndex()) || sharedControl(unit)) {
+		if (controls(unit)) {
 			noteCommand(unit, abilityHandleId, orderId);
 			unit.order(this.game, new COrderDropItemAtPoint(this.playerIndex, abilityHandleId, orderId, targetHandleId,
 					new AbilityPointTarget(x, y), queue), queue);
@@ -95,7 +92,7 @@ public class CPlayerUnitOrderExecutor implements CPlayerUnitOrderListener {
 		if (unit == null) {
 			return;
 		}
-		if ((this.playerIndex == unit.getPlayerIndex()) || sharedControl(unit)) {
+		if (controls(unit)) {
 			noteCommand(unit, abilityHandleId, orderId);
 			unit.order(this.game, new COrderDropItemAtTargetWidget(this.playerIndex, abilityHandleId, orderId,
 					targetItemHandleId, targetHeroHandleId, queue), queue);
@@ -109,7 +106,7 @@ public class CPlayerUnitOrderExecutor implements CPlayerUnitOrderListener {
 		if (unit == null) {
 			return;
 		}
-		if ((this.playerIndex == unit.getPlayerIndex()) || sharedControl(unit)) {
+		if (takesOrder(unit, abilityHandleId)) {
 			noteCommand(unit, abilityHandleId, orderId);
 			unit.order(this.game, new COrderTargetPoint(this.playerIndex, abilityHandleId, orderId,
 					new AbilityPointTarget(x, y), queue), queue);
@@ -123,8 +120,7 @@ public class CPlayerUnitOrderExecutor implements CPlayerUnitOrderListener {
 		for (int i = 0; i < unitHandleIds.length; i++) {
 			issuePointOrder(unitHandleIds[i], abilityHandleIds[i], orderId, xs[i], ys[i], queue);
 			final CUnit unit = this.game.getUnit(unitHandleIds[i]);
-			if (!queue && (unit != null) && CGroupMove.canTakeSlot(unit)
-					&& ((this.playerIndex == unit.getPlayerIndex()) || sharedControl(unit))) {
+			if (!queue && (unit != null) && CGroupMove.canTakeSlot(unit) && controls(unit)) {
 				walkers.add(unit);
 			}
 		}
@@ -138,7 +134,7 @@ public class CPlayerUnitOrderExecutor implements CPlayerUnitOrderListener {
 		if (unit == null) {
 			return;
 		}
-		if ((this.playerIndex == unit.getPlayerIndex()) || sharedControl(unit)) {
+		if (takesOrder(unit, abilityHandleId)) {
 			noteCommand(unit, abilityHandleId, orderId);
 			if (abilityHandleId == 0) {
 				if (unit.isChannelOrdersLocked() && ((orderId == OrderIds.stop) || (orderId == OrderIds.holdposition))) {
@@ -174,7 +170,7 @@ public class CPlayerUnitOrderExecutor implements CPlayerUnitOrderListener {
 		if (unit == null) {
 			return;
 		}
-		if ((this.playerIndex == unit.getPlayerIndex()) || sharedControl(unit)) {
+		if (controls(unit)) {
 			unit.cancelBuildQueueItemByOrder(this.game, cancelIndex);
 		}
 	}
