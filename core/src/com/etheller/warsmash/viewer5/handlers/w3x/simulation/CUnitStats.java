@@ -217,11 +217,12 @@ final class CUnitStats {
 //			}
 			final List<COrderNoTarget> offOrders = isPolymorphed && !self.isDead() ? offOrdersOfPolymorph(self, game)
 					: Collections.emptyList();
+			// A silenced or doomed unit casts no spells of its own, but goes on using the items it carries.
 			for (final CAbility ability : self.abilities) {
 				if (((isDisableAttack || isEthereal) && (ability.getAbilityCategory() == CAbilityCategory.ATTACK))
 						|| (isDisableMove && (ability.getAbilityCategory() == CAbilityCategory.MOVEMENT))
 						|| (isDisableSpells && (ability.getAbilityCategory() == CAbilityCategory.SPELL)
-								&& ability.isMagic())
+								&& ability.isMagic() && (isDisableAll || (ability.getItem() == null)))
 						|| (isEthereal && ability.isPhysical()
 								&& ((ability.getAbilityCategory() == CAbilityCategory.SPELL)
 										|| (ability.getAbilityCategory() == CAbilityCategory.CORE)))

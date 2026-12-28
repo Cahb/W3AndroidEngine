@@ -13,6 +13,9 @@ import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 
+import com.etheller.warsmash.viewer5.handlers.w3x.simulation.unit.StateModBuffType;
+import com.etheller.warsmash.viewer5.handlers.w3x.simulation.unit.StateModBuff;
+import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.CAbility;
 import com.etheller.interpreter.ast.value.JassValue;
 import com.etheller.warsmash.util.War3ID;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.CItem;
@@ -289,6 +292,45 @@ class ItemsMovedTest {
 				+ unit.getUnitSpecificAttacks().get(0).getMinDamageDisplay() + " "
 				+ unit.getUnitSpecificAttacks().get(0).getTotalTemporaryDamageBonus() + " "
 				+ unit.getUnitSpecificAttacks().get(0).getCooldownTime() + " " + unit.getAbilities().size();
+	}
+
+	/** Silence and Doom end a unit's own spells; the items it carries it goes on using. */
+	@Test
+	void aSilencedUnitUsesItsItems() throws IOException {
+		final ContinuedGame game = new ContinuedGame(new Packs() {
+			@Override
+			boolean needsDescribedSpells() {
+				return true;
+			}
+
+			@Override
+			String abilities() {
+				return super.abilities() + "\n[Xfin]\ncode=ANfd\nlevels=1\nDataC1=2\n[Xdrn]\ncode=ANdr\nlevels=1\n";
+			}
+		});
+		game.playTo(2);
+		final CUnit hero = game.place("Xh01", 0, 600, 600);
+		final CItem staff = item(game, "xi01");
+		assertTrue(flag(game.call("UnitAddItem", hero, staff)));
+		hero.getInventoryData().addItemAbility(game.game, hero, staff, War3ID.fromString("Xfin"));
+		assertTrue(flag(game.call("UnitAddAbility", hero, War3ID.fromString("Xdrn").getValue())));
+		hero.addStateModBuff(new StateModBuff(StateModBuffType.DISABLE_SPELLS, 1));
+		hero.computeUnitState(game.game, StateModBuffType.DISABLE_SPELLS);
+		int carried = 0;
+		int own = 0;
+		for (final CAbility ability : hero.getAbilities()) {
+			if (ability.getAlias().equals(War3ID.fromString("Xfin"))) {
+				assertFalse(ability.isDisabled());
+				carried++;
+			}
+			else if (ability.getAlias().equals(War3ID.fromString("Xdrn"))) {
+				assertTrue(ability.isDisabled());
+				own++;
+			}
+		}
+		assertEquals(1, carried);
+		assertEquals(1, own);
+		game.close();
 	}
 
 	/** Worn, taken off, handed over and lost with their carrier on both sides of a save. */
