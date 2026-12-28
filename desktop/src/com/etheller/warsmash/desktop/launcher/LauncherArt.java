@@ -39,6 +39,9 @@ import com.etheller.warsmash.util.StringBundle;
  * read straight from the data source beside the window and drawn once they are there.
  */
 final class LauncherArt {
+	/** The game data's font with the letters of all the alphabets of Europe. */
+	private static final String LETTERS_FONT = "Fonts\\NIM_____.ttf";
+	private static final int LETTERS_KEY = 1 << 18;
 	private static final String CHARACTERS = FreeTypeFontGenerator.DEFAULT_CHARS
 			+ "\u00b7\u2026\u2013\u2014\u203a\u2039\u00a9\u00ae\u00b0\u00d7\u2022\u2019\u201c\u201d\u00e9\u00f6\u00fc";
 
@@ -480,19 +483,24 @@ final class LauncherArt {
 	 * lacks it) when the skin's own font is a Latin one.
 	 */
 	BitmapFont font(final int pixels, final boolean bold, final String text) {
-		final boolean wide = (text != null) && !fontName(bold).equals(LANGUAGE_FONT)
+		final boolean other = (text != null) && !fontName(bold).equals(LANGUAGE_FONT)
 				&& (needsWide(text) || lacksSigns(generator(bold), text));
-		final int size = Math.max(6, Math.min(400, pixels)) + (wide ? WIDE_KEY : bold ? BOLD_KEY : 0);
+		// The wide font has Russian letters but lacks the Ukrainian ones; the font of the game's texts has both.
+		final boolean letters = other && !needsWide(text) && (generator(LETTERS_FONT) != null)
+				&& !lacksSigns(generator(LETTERS_FONT), text);
+		final boolean wide = other && !letters;
+		final int size = Math.max(6, Math.min(400, pixels))
+				+ (letters ? LETTERS_KEY : wide ? WIDE_KEY : bold ? BOLD_KEY : 0);
 		BitmapFont font = this.fonts.get(size);
 		if (font == null) {
-			FreeTypeFontGenerator generator = wide ? wideGenerator() : generator(bold);
+			FreeTypeFontGenerator generator = letters ? generator(LETTERS_FONT) : wide ? wideGenerator() : generator(bold);
 			while ((font == null) && (generator != null)) {
 				try {
 					font = generate(generator, size & (BOLD_KEY - 1));
 				}
 				catch (final RuntimeException e) {
 					// A damaged file can open and turn out to have no letters.
-					generator = withoutDamaged(wide ? WIDE_FONT : fontName(bold), e);
+					generator = withoutDamaged(letters ? LETTERS_FONT : wide ? WIDE_FONT : fontName(bold), e);
 				}
 			}
 			if ((font == null) && wide) {
@@ -579,10 +587,13 @@ final class LauncherArt {
 	}
 
 	private FreeTypeFontGenerator generator(final boolean bold) {
-		final String name = fontName(bold);
+		return generator(fontName(bold));
+	}
+
+	private FreeTypeFontGenerator generator(final String name) {
 		if (this.generatorsAsked.add(name)) {
-			final FreeTypeFontGenerator generator = readFont(name,
-					name.equals(LANGUAGE_FONT) ? this.languageFont : pathOf(name));
+			final FreeTypeFontGenerator generator = readFont(name, name.equals(LANGUAGE_FONT) ? this.languageFont
+					: name.equals(LETTERS_FONT) ? LETTERS_FONT : pathOf(name));
 			if (generator != null) {
 				this.generators.put(name, generator);
 			}
