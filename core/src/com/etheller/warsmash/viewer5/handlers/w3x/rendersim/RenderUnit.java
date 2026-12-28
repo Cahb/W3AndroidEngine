@@ -73,6 +73,8 @@ public class RenderUnit implements RenderWidget {
 	public static final int LANDMARK_NEUTRAL_BUILDING = 4;
 	private int landmarkAbilityCount = -1;
 	private CUnitType landmarkUnitType;
+	private CSimulation simulation;
+	private int landmarkOwner;
 	private int landmarkKind;
 	public SplatMover shadow;
 	public BuildingShadow buildingShadowInstance;
@@ -177,6 +179,7 @@ public class RenderUnit implements RenderWidget {
 			final CUnit simulationUnit, final RenderUnitType typeData, boolean updatePortrait,
 			final BuildingShadow buildingShadow, final float selectionCircleScaleFactor, final float animationWalkSpeed,
 			final float animationRunSpeed, final float scalingValue) {
+		this.simulation = map.simulation;
 		if (updatePortrait) {
 			this.portraitType = typeData;
 		}
@@ -1170,15 +1173,18 @@ public class RenderUnit implements RenderWidget {
 		}
 		final int abilityCount = this.simulationUnit.getAbilities().size();
 		final CUnitType unitType = this.simulationUnit.getUnitType();
-		if ((abilityCount != this.landmarkAbilityCount) || (unitType != this.landmarkUnitType)) {
+		final int owner = this.simulationUnit.getPlayerIndex();
+		if ((abilityCount != this.landmarkAbilityCount) || (unitType != this.landmarkUnitType)
+				|| (owner != this.landmarkOwner)) {
 			this.landmarkAbilityCount = abilityCount;
 			this.landmarkUnitType = unitType;
-			this.landmarkKind = minimapLandmarkKindOf(this.simulationUnit);
+			this.landmarkOwner = owner;
+			this.landmarkKind = minimapLandmarkKindOf(this.simulation, this.simulationUnit);
 		}
 		return this.landmarkKind;
 	}
 
-	public static int minimapLandmarkKindOf(final CUnit unit) {
+	public static int minimapLandmarkKindOf(final CSimulation game, final CUnit unit) {
 		if (unit.getGoldMineData() != null) {
 			return LANDMARK_GOLD_MINE;
 		}
@@ -1186,7 +1192,13 @@ public class RenderUnit implements RenderWidget {
 		if (overlayed != null) {
 			return overlayed instanceof CAbilityEntangledMine ? LANDMARK_ENTANGLED_MINE : LANDMARK_OTHER_OVERLAY_MINE;
 		}
-		return unit.getUnitType().isNeutralBuildingShowMinimapIcon() ? LANDMARK_NEUTRAL_BUILDING : LANDMARK_NONE;
+		return showsNeutralBuildingIcon(game, unit) ? LANDMARK_NEUTRAL_BUILDING : LANDMARK_NONE;
+	}
+
+	/** Seen on 1.29: a neutral building that belongs to a player (a port taken by one) has the dot of that player. */
+	public static boolean showsNeutralBuildingIcon(final CSimulation game, final CUnit unit) {
+		return unit.getUnitType().isNeutralBuildingShowMinimapIcon()
+				&& game.isNeutralPlayer(unit.getPlayerIndex());
 	}
 
 	/** The player the unit is drawn as, and what the local player takes it for; from the frames of the game. */

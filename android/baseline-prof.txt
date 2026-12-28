@@ -6455,7 +6455,7 @@ PLcom/etheller/warsmash/viewer5/handlers/w3x/rendersim/RenderUnit;->getY()F
 PLcom/etheller/warsmash/viewer5/handlers/w3x/rendersim/RenderUnit;->hasShownFogGhost()Z
 PLcom/etheller/warsmash/viewer5/handlers/w3x/rendersim/RenderUnit;->isShowSelectionCircleAboveWater()Z
 HPLcom/etheller/warsmash/viewer5/handlers/w3x/rendersim/RenderUnit;->isShownToLocalPlayer(Lcom/etheller/warsmash/viewer5/handlers/w3x/War3MapViewer;ZI)Z
-PLcom/etheller/warsmash/viewer5/handlers/w3x/rendersim/RenderUnit;->minimapLandmarkKindOf(Lcom/etheller/warsmash/viewer5/handlers/w3x/simulation/CUnit;)I
+PLcom/etheller/warsmash/viewer5/handlers/w3x/rendersim/RenderUnit;->minimapLandmarkKindOf(Lcom/etheller/warsmash/viewer5/handlers/w3x/simulation/CSimulation;Lcom/etheller/warsmash/viewer5/handlers/w3x/simulation/CUnit;)I
 PLcom/etheller/warsmash/viewer5/handlers/w3x/rendersim/RenderUnit;->onRemove(Lcom/etheller/warsmash/viewer5/handlers/w3x/War3MapViewer;)V
 PLcom/etheller/warsmash/viewer5/handlers/w3x/rendersim/RenderUnit;->populateCommandCard(Lcom/etheller/warsmash/viewer5/handlers/w3x/simulation/CSimulation;Lcom/etheller/warsmash/parsers/fdf/GameUI;Lcom/etheller/warsmash/viewer5/handlers/w3x/rendersim/commandbuttons/CommandButtonListener;Lcom/etheller/warsmash/viewer5/handlers/w3x/rendersim/ability/AbilityDataUI;IZI)V
 PLcom/etheller/warsmash/viewer5/handlers/w3x/rendersim/RenderUnit;->removeBuildingDecalSplats(Lcom/etheller/warsmash/viewer5/handlers/w3x/War3MapViewer;)V
