@@ -43,6 +43,8 @@ public class CCircleFogModifier extends CFogModifier {
 		if (!this.enabled || (this.radius <= 0)) {
 			return;
 		}
+		fogOfWar.setModifierWrite(true);
 		fogOfWar.setFogStateRadius(pathingGrid, this.myX, this.myY, this.radius, this.state);
+		fogOfWar.setModifierWrite(false);
 	}
 }

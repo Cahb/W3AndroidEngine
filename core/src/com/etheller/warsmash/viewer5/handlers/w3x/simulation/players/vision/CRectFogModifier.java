@@ -37,6 +37,8 @@ public class CRectFogModifier extends CFogModifier {
 		if (!this.enabled) {
 			return;
 		}
+		fogOfWar.setModifierWrite(true);
 		fogOfWar.setFogStateRect(pathingGrid, this.area, this.state);
+		fogOfWar.setModifierWrite(false);
 	}
 }

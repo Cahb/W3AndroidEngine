@@ -107,6 +107,21 @@ class FogModifierOrderTest {
 		}
 	}
 
+	/** Bloody Pirates keeps the whole map fogged and masked by two modifiers: on 1.29 it is known from the start. */
+	@Test
+	void whatAModifierKeepsFoggedIsNotMasked() {
+		for (final boolean afterUnits : new boolean[] { false, true }) {
+			final CFogModifier fogged = add(this.owner, CFogState.FOGGED, true, afterUnits);
+			final CFogModifier masked = add(this.owner, CFogState.MASKED, true, afterUnits);
+			this.game.updateFogOfWar();
+			assertEquals(CFogState.FOGGED, seenBy(this.owner));
+			this.owner.removeFogModifer(this.game, fogged);
+			this.game.updateFogOfWar();
+			assertEquals(CFogState.MASKED, seenBy(this.owner));
+			this.owner.removeFogModifer(this.game, masked);
+		}
+	}
+
 	@Test
 	void anAllysLaterModifierWinsOverOnesOwn() {
 		for (final boolean afterUnits : new boolean[] { false, true }) {
