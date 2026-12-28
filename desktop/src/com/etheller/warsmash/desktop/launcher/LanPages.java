@@ -697,7 +697,51 @@ final class LanPages {
 
 	// ------------------------------------------------------------------- lobby
 
+	/** What the lobby's map says of itself, read from this device's file of it, for everybody in the lobby. */
+	private com.etheller.warsmash.launcher.GameCatalog.MapDetails lobbyMap;
+	private TextureRegion lobbyMinimap;
+	private java.io.File lobbyMapAsked;
+
+	private void readLobbyMap() {
+		final java.io.File file = this.model.lobbyMapFile();
+		if (java.util.Objects.equals(file, this.lobbyMapAsked)) {
+			return;
+		}
+		this.lobbyMapAsked = file;
+		this.lobbyMap = null;
+		this.s.art.release(this.lobbyMinimap);
+		this.lobbyMinimap = null;
+		if (file == null) {
+			return;
+		}
+		this.s.catalog.mapDetails(file.getAbsolutePath(), details -> {
+			if ((details != null) && file.equals(this.lobbyMapAsked)) {
+				this.lobbyMap = details;
+				this.lobbyMinimap = details.minimap == null ? null : this.s.art.region(details.minimap);
+			}
+		});
+	}
+
+	/** The launcher's pictures were made anew, as after a match: the old ones are gone. */
+	void picturesMade() {
+		this.lobbyMinimap = (this.lobbyMap == null) || (this.lobbyMap.minimap == null) ? null
+				: this.s.art.region(this.lobbyMap.minimap);
+	}
+
+	/** The number of the force the map puts a slot in, or -1 when it does not group its players. */
+	private int forceOf(final int slot) {
+		if ((this.lobbyMap != null) && this.lobbyMap.customForces && (this.lobbyMap.forces.size() > 1)) {
+			for (final com.etheller.warsmash.launcher.GameCatalog.Slot s : this.lobbyMap.slots) {
+				if (s.id == slot) {
+					return s.force;
+				}
+			}
+		}
+		return -1;
+	}
+
 	private void lobbyPage(final Gui g, final LauncherBoard b, final boolean t) {
+		readLobbyMap();
 		final LanLobbyView view = this.model.lobby();
 		if (view == null) {
 			g.text(LanText.searching(), b.contentX, b.contentY, b.contentW, b.contentH, b.title, g.palette.gold, Align.center);
@@ -737,7 +781,16 @@ final class LanPages {
 			}
 		}
 		final int watchRows = view.watchers.size() + (view.canWatch ? 2 : 0);
-		final float contentH = ((view.rows.size() + (watchRows > 0 ? 1 : 0) + watchRows) * (rowH + gp));
+		// As in Warcraft's own lobby the slots stand under the names the map gives its forces (nations, tribes).
+		final List<LanLobbyView.Row> rows = new java.util.ArrayList<>(view.rows);
+		rows.sort(java.util.Comparator.comparingInt(row -> forceOf(row.slot)));
+		final float headH = t ? 60 : 40;
+		int heads = 0;
+		for (int i = 0; i < rows.size(); i++) {
+			final int force = forceOf(rows.get(i).slot);
+			heads += (force >= 0) && ((i == 0) || (force != forceOf(rows.get(i - 1).slot))) ? 1 : 0;
+		}
+		final float contentH = ((view.rows.size() + (watchRows > 0 ? 1 : 0) + watchRows) * (rowH + gp)) + (heads * headH);
 		final float offset = g.beginList("lanSlots", x0 - 4, listTop, leftW - (2 * pf) - 4, listH, contentH);
 		float y = listTop - offset;
 		final String[] races = this.s.glueList(CustomGame.RACES, 0);
@@ -750,7 +803,14 @@ final class LanPages {
 			teams[i] = Integer.toString(i + 1);
 		}
 		final String[] handicaps = { "100%", "90%", "80%", "70%", "60%", "50%" };
-		for (final LanLobbyView.Row row : view.rows) {
+		int lastForce = -1;
+		for (final LanLobbyView.Row row : rows) {
+			final int force = forceOf(row.slot);
+			if ((force >= 0) && (force != lastForce)) {
+				g.text(this.lobbyMap.forces.get(force), x0, y, leftW - (2 * pf) - 24, headH, t ? 34 : 21, g.palette.gold, Align.left);
+				y += headH;
+			}
+			lastForce = force;
 			final float ry = y + ((rowH - ph) / 2);
 			drawSlot(g, view, row, x0, x1, xr, y, ry, rowH, ph, pp, nameW, raceW, teamW, colW, hcW, rdW, gp, t, races,
 					teams, colorNames, handicaps);
@@ -807,8 +867,7 @@ final class LanPages {
 		final float my = top + pf + (t ? 8 : 2);
 		g.fill(mx - 3, my - 3, ms + 6, ms + 6, 0xFF555555);
 		g.fill(mx, my, ms, ms, 0xFF000000);
-		final boolean known = (this.s.mapDetails != null) && this.model.isHosting() && (this.s.minimap != null);
-		g.image(known ? this.s.minimap : this.s.art.image(SkinArt.MINIMAP_UNKNOWN), mx, my, ms, ms);
+		g.image(this.lobbyMinimap != null ? this.lobbyMinimap : this.s.art.image(SkinArt.MINIMAP_UNKNOWN), mx, my, ms, ms);
 		final float fx = mx + ms + (t ? 30 : 12);
 		final float fw = (rx + rightW) - fx - pf;
 		g.text(view.mapLabel(), fx, my - 4, fw, t ? 46 : 26, t ? 34 : 18, g.palette.text, Align.left);

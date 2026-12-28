@@ -4526,6 +4526,7 @@ public final class LauncherScreen implements Screen, InputProcessor {
 		this.nextArt = null;
 		keepShownSkin();
 		this.art.ask(PAGE_PICTURES);
+		this.lan.picturesMade();
 		this.minimap = (this.mapDetails != null) && (this.mapDetails.minimap != null)
 				? this.art.region(this.mapDetails.minimap)
 				: null;
