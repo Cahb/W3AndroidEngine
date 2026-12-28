@@ -201,6 +201,7 @@ import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.types.def
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.types.definitions.impl.CAbilityTypeDefinitionWispHarvest;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.types.jass.CAbilityTypeJassDefinition;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilitybuilder.parser.AbilityBuilderConfiguration;
+import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilitybuilder.types.definitions.impl.CAbilityTypeDefinitionAbilityBuilder;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilitybuilder.parser.AbilityBuilderDupe;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilitybuilder.parser.AbilityBuilderParser;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilitybuilder.parser.AbilityBuilderParserUtil;
@@ -904,6 +905,22 @@ public class CAbilityData {
 
 	public void registerAbilityBuilderType(final War3ID war3id, final AbilityBuilderConfiguration configuration) {
 		this.codeToAbilityTypeDefinition.put(war3id, configuration.createDefinition());
+	}
+
+	/** The conditions of the spells of a loaded save as the game's files have them today; one the files lack stays. */
+	public void renewConditions(final Iterable<AbilityBuilderConfiguration> saved) {
+		for (final AbilityBuilderConfiguration configuration : saved) {
+			final String id = configuration.getId();
+			final CAbilityTypeDefinition definition = (id == null) || (id.length() != 4) ? null
+					: this.codeToAbilityTypeDefinition.get(War3ID.fromString(id));
+			if (definition instanceof CAbilityTypeDefinitionAbilityBuilder) {
+				final AbilityBuilderConfiguration today = ((CAbilityTypeDefinitionAbilityBuilder) definition)
+						.getConfiguration();
+				if ((today != configuration) && (today.getType() == configuration.getType())) {
+					configuration.renewConditions(today);
+				}
+			}
+		}
 	}
 
 	public GameObject getEditorData(final String id) {

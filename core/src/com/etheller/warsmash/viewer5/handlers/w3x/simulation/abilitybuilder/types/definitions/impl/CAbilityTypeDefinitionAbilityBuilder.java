@@ -27,6 +27,10 @@ public class CAbilityTypeDefinitionAbilityBuilder
 		this.parser = abilityBuilderParser;
 	}
 
+	public AbilityBuilderConfiguration getConfiguration() {
+		return this.parser;
+	}
+
 	@Override
 	public CAbilityType<?> createAbilityType(final War3ID alias, final GameObject abilityEditorData) {
 		if (abilityEditorData != null) {
