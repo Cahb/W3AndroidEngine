@@ -655,7 +655,7 @@ final class CUnitAggro {
 		public boolean call(final CUnit unit) {
 			if ((unit == this.self) || (unit == this.attacker)
 					|| this.owner.hasAlliance(unit.getPlayerIndex(), CAllianceType.PASSIVE) || unit.isDead()
-					|| unit.isHidden() || !unit.isAutoTargetable() || unit.isInvulnerable()
+					|| unit.isHidden() || !unit.isAutoTargetable()
 					|| unit.isUnitType(CUnitTypeJass.SLEEPING)) {
 				return false;
 			}
