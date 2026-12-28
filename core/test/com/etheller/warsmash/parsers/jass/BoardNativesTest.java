@@ -251,6 +251,7 @@ class BoardNativesTest {
 	@Test
 	void rowsFarBelowTheScreenAndEmptyCellsGetNoFrames() {
 		call("MultiboardDisplay", this.board, true);
+		call("MultiboardMinimize", this.board, false);
 		call("MultiboardSetColumnCount", this.board, 3);
 		call("MultiboardSetRowCount", this.board, 5000);
 		this.stage.frame();
