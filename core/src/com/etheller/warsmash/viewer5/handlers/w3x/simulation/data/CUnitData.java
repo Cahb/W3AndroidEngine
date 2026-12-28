@@ -834,7 +834,10 @@ public class CUnitData {
 		final CUnitType unitTypeInstance = new CUnitType(unitName, legacyName, typeId, life, lifeRegen, manaRegen, lifeRegenType,
 				manaInitial, manaMaximum, speed, maxSpeed, minSpeed, defense, defaultAutocastAbilityId, abilityList,
 				isBldg, movementType, moveHeight, collisionSize, classifications, attacks, attacksEnabled,
-				armorType, raise, decay, defenseType, impactZ, buildingPathingPixelMap, deathTime, targetedAs,
+				armorType, raise, decay, defenseType, impactZ,
+				// A unit that is no building stands on no ground of its own, also when it has a pathing texture: a shop
+				// made into a ship would leave it behind where it was created.
+				isBldg ? buildingPathingPixelMap : null, deathTime, targetedAs,
 				acquisitionRange, minimumAttackRange, structuresBuilt, unitsTrained, unitsSold, researchesAvailable,
 				upgradesUsed, dependencyOr, upgradeClassToType, upgradesTo, itemsSold, itemsMade, unitRace,
 				goldCost, lumberCost, foodUsed, foodMade, buildTime, goldRepairCost, lumberRepairCost, repairTime,
