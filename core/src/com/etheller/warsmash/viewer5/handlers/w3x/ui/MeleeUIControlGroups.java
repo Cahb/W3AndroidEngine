@@ -805,7 +805,11 @@ final class MeleeUIControlGroups {
 		return Collections.unmodifiableList(this.ui.controlGroups.get(group));
 	}
 
+	/** The bar of the touch scheme; with mouse and keyboard the number keys do this, as in the original game. */
 	ControlGroupBar getControlGroupBar() {
+		if (!TouchInputRouter.isActive()) {
+			return null;
+		}
 		if ((this.controlGroupBar == null) && (TouchInputRouter.installedRouter() != null)) {
 			final String buttonTexture = this.ui.rootFrame.trySkinField("UpperMenuButtonTexture");
 			this.controlGroupBar = new ControlGroupBar(this.ui.uiViewport, this.ui.war3MapViewer::isPackageInterface,
