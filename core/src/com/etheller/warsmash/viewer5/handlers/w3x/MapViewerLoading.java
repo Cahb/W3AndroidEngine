@@ -132,6 +132,14 @@ final class MapViewerLoading {
 				}
 			}
 		}
+		// A map can bring a "UI\\MiscData.txt" of its own that leaves fields out; without them the camera would look east.
+		final Element camera = miscData.get("Camera");
+		if ((camera != null) && !camera.hasField("Rotation")) {
+			camera.setField("Rotation", java.util.Arrays.asList("90,90,90,90,90,90,20,20,20,20,20,20,160,160,160,160,160,160".split(",")));
+		}
+		if ((camera != null) && !camera.hasField("Distance")) {
+			camera.setField("Distance", java.util.Arrays.asList("1650,1600,1500,1400,1275,1100".split(",")));
+		}
 		final Element misc = miscData.get("Misc");
 		// TODO Find the upkeep constants inside the assets files ?????
 		if (!misc.hasField("UpkeepUsage")) {
