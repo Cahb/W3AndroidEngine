@@ -208,6 +208,19 @@ class LanSeatsTest {
 		assertEquals(0, a.rec.lobby.slots.get(1).team, "and is on the force the new map puts that seat in");
 	}
 
+	@Test
+	void theComputersOfAMapGoWithIt() throws Exception {
+		final LanHost.Config hc = config(PLAYERS_0_TO_7_10_AND_11, withComputers());
+		final LanHost host = this.env.startHost(hc);
+		final Node a = this.env.joinAndWait("A");
+		waitFor("the map's computer", () -> (a.rec.lobby != null)
+				&& (a.rec.lobby.slots.get(10).kind == LanProtocol.SLOT_COMPUTER));
+		assertTrue(host.changeMap(hc.map, null, 12, 0, null, false));
+		waitFor("the next map's seats", () -> a.rec.lobby.slots.get(9).kind == LanProtocol.SLOT_OPEN);
+		assertEquals(LanProtocol.SLOT_OPEN, a.rec.lobby.slots.get(10).kind);
+		assertEquals(LanProtocol.SLOT_OPEN, a.rec.lobby.slots.get(11).kind);
+	}
+
 	private static void assertSeat(final SlotInfo s, final int kind, final int race, final int team, final int color,
 			final int handicap) {
 		assertEquals(kind, s.kind, "kind of seat " + s.index);
