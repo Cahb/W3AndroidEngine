@@ -17,6 +17,8 @@ import com.etheller.warsmash.viewer5.handlers.w3x.simulation.trigger.enumtypes.C
  * after its effect delay), the Flare Gun (measured on 1.29: at once) and Reveal (Arcane Tower, Crystal Ball).
  */
 public class CAbilityAreaDetection extends CAbilityPointTargetSpellBase {
+	private static final float ANY_RANGE = 99999;
+
 	private final int baseOrderId;
 	private final boolean hasEffectDelay;
 	private float areaOfEffect;
@@ -28,6 +30,12 @@ public class CAbilityAreaDetection extends CAbilityPointTargetSpellBase {
 		super(handleId, alias);
 		this.baseOrderId = baseOrderId;
 		this.hasEffectDelay = hasEffectDelay;
+	}
+
+	/** A map that sets no range (0) lets the caster send it up from where it stands, on land as well for a ship. */
+	@Override
+	public float getCastRange() {
+		return super.getCastRange() <= 0 ? ANY_RANGE : super.getCastRange();
 	}
 
 	@Override
