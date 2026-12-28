@@ -2384,7 +2384,9 @@ public class CUnit extends CWidget implements GoneFromGame {
 	 */
 	public boolean canCastReach(final AbilityTarget target, final float range) {
 		if (target instanceof AbilityPointTarget) {
-			return distanceSquaredNoCollision(target.getX(), target.getY()) <= (range * range);
+			// A walk ends within a step of its point, not on it, so a cast without a range starts from there.
+			final float reach = range <= 0 ? MIN_CAST_REACH : range;
+			return distanceSquaredNoCollision(target.getX(), target.getY()) <= (reach * reach);
 		}
 		return canReach(target, range) || (distanceSquaredNoCollision(target.getX(),
 				target.getY()) <= (MIN_CAST_REACH * MIN_CAST_REACH));
