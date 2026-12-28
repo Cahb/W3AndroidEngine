@@ -1030,7 +1030,11 @@ public final class GameCameraManager extends CameraManager {
 				this.smoothVelocityX = velocityX;
 				this.smoothVelocityY = velocityY;
 			}
-			this.target.add(moveX * scrollFactor * deltaTime, moveY * scrollFactor * deltaTime, 0);
+			// Up is away from the player on the screen, also when a map has turned the camera.
+			final float sin = (float) StrictMath.sin(this.horizontalAngle);
+			final float cos = (float) StrictMath.cos(this.horizontalAngle);
+			this.target.add(((moveX * cos) - (moveY * sin)) * scrollFactor * deltaTime,
+					((moveX * sin) + (moveY * cos)) * scrollFactor * deltaTime, 0);
 		}
 		this.cameraPanControls.endFrame();
 		clampTargetToBounds();
