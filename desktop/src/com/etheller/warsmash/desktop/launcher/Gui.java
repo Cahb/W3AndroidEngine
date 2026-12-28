@@ -93,6 +93,8 @@ final class Gui implements QuestionLayout.Measure {
 
 	/** The menu that is open: its items and where its button is. */
 	private Object menuId;
+	/** The menu that was open as this frame began: the click that opens one must not count as a click beside it. */
+	private Object menuBefore;
 	private String[] menuItems;
 	private int[] menuColours;
 	private int menuSelected;
@@ -161,6 +163,7 @@ final class Gui implements QuestionLayout.Measure {
 		this.layer = 0;
 		this.hoverId = null;
 		this.tooltip = null;
+		this.menuBefore = this.menuId;
 		this.topLayer = this.menuId != null ? 99 : this.topLayer;
 		this.focusPlaces.clear();
 		this.focusIds.clear();
@@ -1521,7 +1524,7 @@ final class Gui implements QuestionLayout.Measure {
 			this.menuId = null;
 			chosen.accept(chosenItem);
 		}
-		else if (!clickedInside && (this.justReleased || this.rightReleased)
+		else if (Objects.equals(this.menuId, this.menuBefore) && !clickedInside && (this.justReleased || this.rightReleased)
 				&& !inside(this.mouseX, this.mouseY, x, y, w, listH)) {
 			this.menuId = null;
 		}
