@@ -587,6 +587,11 @@ public class CPathfindingProcessor implements SavedAddedFields {
 			this.heap = heap;
 		}
 
+		/** Whether the map is so large that a search across it goes on for many game steps. */
+		public static boolean searchesLong(final PathingGrid pathingGrid) {
+			return ((long) (pathingGrid.getWidth() + 1) * (pathingGrid.getHeight() + 1)) > SearchGrid.FLAT_POINTS;
+		}
+
 		private boolean searchArraysFit(final PathingGrid pathingGrid) {
 			if ((this.cells != null) || (this.corners != null)) {
 				return true;

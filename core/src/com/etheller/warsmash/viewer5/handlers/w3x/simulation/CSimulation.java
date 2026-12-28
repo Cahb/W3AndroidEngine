@@ -166,6 +166,8 @@ public class CSimulation implements CPlayerAPI, CFogMaskSettings, HandleIdSource
 	private final CUpgradeData upgradeData;
 	private final List<CUnit> units;
 	private final List<CUnit> newUnits;
+	/** So many human players have search arrays of their own on a very large map; more take turns with them. */
+	private static final int HUMAN_PATHFINDING_GRAPHS = 4;
 	private static final int MAP_START_TICKS = 3;
 	private boolean started;
 	private int startUnitCount;
@@ -205,6 +207,9 @@ public class CSimulation implements CPlayerAPI, CFogMaskSettings, HandleIdSource
 	private final CWorldCollision worldCollision;
 	private final CPathfindingProcessor[] pathfindingProcessors;
 	private CPathfindingProcessor.SharedGraph pathfindingGraph;
+	/** On a map of long ways, the search arrays of the human players, in the order they first asked for a way. */
+	private CPathfindingProcessor.SharedGraph[] humanPathfindingGraphs;
+	private int humanPathfinders;
 	/** Null unless the two-stage search is switched on (see TwoStagePathing). */
 	private TwoStagePathing twoStagePathing;
 	private final int mapVersion;
@@ -1668,16 +1673,37 @@ public class CSimulation implements CPlayerAPI, CFogMaskSettings, HandleIdSource
 		final int playerIndex = queueItem.getUnit().getPlayerIndex();
 		CPathfindingProcessor pathfindingProcessor = this.pathfindingProcessors[playerIndex];
 		if (pathfindingProcessor == null) {
-			if (this.pathfindingGraph == null) {
-				this.pathfindingGraph = new CPathfindingProcessor.SharedGraph();
-			}
 			pathfindingProcessor = new CPathfindingProcessor(this.pathingGrid, this.worldCollision,
-					this.pathfindingGraph);
+					searchGraphOf(playerIndex));
 			this.pathfindingProcessors[playerIndex] = pathfindingProcessor;
 		}
 		pathfindingProcessor.findNaiveSlowPath(ignoreIntersectionsWithThisUnit, ignoreIntersectionsWithThisSecondUnit,
 				startX, startY, goal, movementType, collisionSize, allowSmoothing, queueItem,
 				getPlayer(playerIndex).getController() == CMapControl.USER);
+	}
+
+	/**
+	 * The search arrays a player's searches use, one search at a time. On a very large map a computer player's ship looks
+	 * for its way across the sea for a second or two, and a human player's order, which may break into such a search only
+	 * once, waited for it: the unit went on along its old way or pushed against the shore. There each human player has
+	 * arrays of their own. On other maps the searches are short, and all players share the arrays.
+	 */
+	private CPathfindingProcessor.SharedGraph searchGraphOf(final int playerIndex) {
+		if ((getPlayer(playerIndex).getController() == CMapControl.USER)
+				&& CPathfindingProcessor.SharedGraph.searchesLong(this.pathingGrid)) {
+			if (this.humanPathfindingGraphs == null) {
+				this.humanPathfindingGraphs = new CPathfindingProcessor.SharedGraph[HUMAN_PATHFINDING_GRAPHS];
+			}
+			final int slot = this.humanPathfinders++ % HUMAN_PATHFINDING_GRAPHS;
+			if (this.humanPathfindingGraphs[slot] == null) {
+				this.humanPathfindingGraphs[slot] = new CPathfindingProcessor.SharedGraph();
+			}
+			return this.humanPathfindingGraphs[slot];
+		}
+		if (this.pathfindingGraph == null) {
+			this.pathfindingGraph = new CPathfindingProcessor.SharedGraph();
+		}
+		return this.pathfindingGraph;
 	}
 
 	/** Makes the path search data a unit of a type needs for its first search, while the game is still loading. */
@@ -1736,11 +1762,25 @@ public class CSimulation implements CPlayerAPI, CFogMaskSettings, HandleIdSource
 		if (this.pathfindingGraph != null) {
 			this.pathfindingGraph.beginSave();
 		}
+		if (this.humanPathfindingGraphs != null) {
+			for (final CPathfindingProcessor.SharedGraph graph : this.humanPathfindingGraphs) {
+				if (graph != null) {
+					graph.beginSave();
+				}
+			}
+		}
 	}
 
 	public void endSave() {
 		if (this.pathfindingGraph != null) {
 			this.pathfindingGraph.endSave();
+		}
+		if (this.humanPathfindingGraphs != null) {
+			for (final CPathfindingProcessor.SharedGraph graph : this.humanPathfindingGraphs) {
+				if (graph != null) {
+					graph.endSave();
+				}
+			}
 		}
 	}
 
