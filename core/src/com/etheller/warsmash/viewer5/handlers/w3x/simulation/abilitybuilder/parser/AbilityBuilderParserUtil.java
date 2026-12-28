@@ -81,6 +81,10 @@ public class AbilityBuilderParserUtil {
 			final FileHandle abilityBehaviorsDir = Gdx.files != null ? Gdx.files.internal(folder)
 					: new FileHandle(new File(folder));
 			loadAbilityBuilderFiles(gson, abilityBehaviorsDir, behaviors::add);
+			if (behaviors.isEmpty()) {
+				Log.error("No ability files in " + abilityBehaviorsDir.file().getAbsolutePath()
+						+ ": the abilities they define will do nothing. Start the game in a folder that has them.");
+			}
 		}
 		catch (final Exception e) {
 			Log.error(e);
