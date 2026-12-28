@@ -815,7 +815,7 @@ final class CUnitAcquisition {
 		}
 
 		private boolean isAttackable(final CUnit unit) {
-			if (!isPassive(unit) && !unit.isDead() && !unit.isInvulnerable()
+			if (!isPassive(unit) && !unit.isDead()
 					&& !unit.isUnitType(CUnitTypeJass.SLEEPING)
 					&& this.source.canReach(unit, this.source.acquisitionRange)
 					&& (this.source.distance(unit) >= this.source.getMinimumAttackRange())) {
@@ -1052,7 +1052,9 @@ final class CUnitAcquisition {
 				// TODO this "attack behavior null" check was added for some weird Root edge
 				// case with NE, maybe
 				// refactor it later
-				if (!unit.isDead() && !unit.isInvulnerable() && !unit.isUnitType(CUnitTypeJass.SLEEPING)) {
+				// Whether an invulnerable unit is left alone is up to the weapon (canBeTargetedBy): maps make things that
+				// are picked up by touch from units whose weapon names "invulnerable".
+				if (!unit.isDead() && !unit.isUnitType(CUnitTypeJass.SLEEPING)) {
 					final int rank = this.heroesFirst && isRealHero(unit) ? HERO_RANK
 							: acquireRank(this.game, this.source, unit);
 					if ((rank <= this.minRank) || (rank < this.nearestTargetRank)) {
