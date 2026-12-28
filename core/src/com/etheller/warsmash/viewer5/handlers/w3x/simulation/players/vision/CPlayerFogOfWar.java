@@ -424,8 +424,48 @@ public class CPlayerFogOfWar implements SavedAddedFields, SavedPending {
 			if (word == (to >>> 6)) {
 				mask &= -1L >>> (63 - (to & 63));
 			}
-			setCells(word, mask, fogOfWarState);
+			if (this.writingModifier) {
+				setModifierCells(word, mask, fogOfWarState);
+			}
+			else {
+				setCells(word, mask, fogOfWarState);
+			}
 		}
+	}
+
+	/** During an update: the cells a running modifier has set to fogged, null before the first of them. */
+	@SavedTransient
+	private long[] fogged;
+	@SavedTransient
+	private boolean writingModifier;
+
+	/**
+	 * Cells set from now on by a running modifier (until set false). Seen on 1.29: where one modifier keeps an area
+	 * fogged and a later one keeps it masked, the area is fogged; the mask takes away what is seen and explored, not
+	 * what a modifier of the same update makes known.
+	 */
+	void setModifierWrite(final boolean modifierWrite) {
+		this.writingModifier = modifierWrite;
+	}
+
+	private void setModifierCells(final int word, final long mask, final byte state) {
+		if (state > 0) {
+			if (this.fogged == null) {
+				this.fogged = new long[getWordCount()];
+			}
+			this.fogged[word] |= mask;
+		}
+		else if ((state < 0) && (this.fogged != null)) {
+			final long kept = mask & this.fogged[word];
+			if (kept != 0) {
+				setCells(word, kept, CFogState.FOGGED.getMask());
+			}
+			if (kept != mask) {
+				setCells(word, mask & ~kept, state);
+			}
+			return;
+		}
+		setCells(word, mask, state);
 	}
 
 	/** During an update: the cells only a modifier made without shared vision shows. Made with the first of these. */
@@ -594,6 +634,9 @@ public class CPlayerFogOfWar implements SavedAddedFields, SavedPending {
 
 	/** Begins an update: what was visible is fogged, and nothing is detected. */
 	public void beginUpdate() {
+		if (this.fogged != null) {
+			Arrays.fill(this.fogged, 0L);
+		}
 		if (this.fogOfWar == null) {
 			if (this.allCells == 0) {
 				this.allCells = 127;
