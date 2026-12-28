@@ -81,7 +81,8 @@ public class CAbilityClusterRockets extends CAbilityPointTargetSpellBase {
 
 		final int expectedMissileCount = (int) StrictMath.ceil((this.effectDuration) / PER_ROCKET_DELAY);
 		this.missileLaunchingEndTick = gameTurnTick + durationTicks;
-		if (expectedMissileCount > this.missileCount) {
+		// Without a duration (maps that only want the salvo) all the rockets still go up, spread over the area.
+		if ((expectedMissileCount > this.missileCount) || (durationTicks <= 0)) {
 			final int shortenedDurationTicks = this.missileCount
 					* CTimer.ceilSteps(PER_ROCKET_DELAY);
 			this.missileLaunchingEndTick = gameTurnTick + shortenedDurationTicks;
