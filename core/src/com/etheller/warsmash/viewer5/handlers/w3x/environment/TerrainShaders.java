@@ -343,11 +343,6 @@ public class TerrainShaders {
 					"uniform sampler2D lightTexture;\r\n" + //
 					"uniform float lightCount;\r\n" + //
 					"uniform float lightTextureHeight;\r\n" + //
-					"uniform sampler2D fogOfWarMap;\r\n" + //
-					"uniform float u_objectFog;\r\n" + //
-					// The colour objects have in fog and under the mask, and the value of the fog map that stands for each.
-					"uniform vec4 u_foggedObject;\r\n" + //
-					"uniform vec4 u_maskedObject;\r\n" + //
 					"\r\n" + //
 					"out vec2 UV;\r\n" + //
 					"out vec4 vertexColor;\r\n" + //
@@ -394,13 +389,6 @@ public class TerrainShaders {
 							true)
 					+ "\r\n" + //
 					"        shadeColor = clamp(lightFactor, 0.0, 1.0);\r\n" + //
-					"        if (u_objectFog > 0.5) {\r\n" + //
-					"          float shade = texelFetch(fogOfWarMap, pos, 0).r;\r\n" + //
-					"          shadeColor *= shade <= u_foggedObject.a\r\n" + //
-					"            ? mix(vec3(1.0), u_foggedObject.rgb, shade / u_foggedObject.a)\r\n" + //
-					"            : mix(u_foggedObject.rgb, u_maskedObject.rgb, (shade - u_foggedObject.a) / (u_maskedObject.a - u_foggedObject.a));\r\n"
-					+ //
-					"        }\r\n" + //
 					"        v_suv = (vPosition + vec2(pos)) / vec2(size);\r\n" + //
 					"        v_clip = gl_Position.xyw;\r\n" + //
 					" }";
@@ -425,6 +413,9 @@ public class TerrainShaders {
 				"\r\n" + //
 				"uniform int current_texture;\r\n" + //
 				"uniform float u_objectFog;\r\n" + //
+				// The colour objects have in fog and under the mask, and the value of the fog map that stands for each.
+				"uniform vec4 u_foggedObject;\r\n" + //
+				"uniform vec4 u_maskedObject;\r\n" + //
 				"uniform vec4 mapBounds;\r\n" + //
 				"    uniform vec4 u_fogColor;\r\n" + //
 				"    uniform vec4 u_fogParams;\r\n    uniform vec4 u_fogHeight;\r\n    uniform vec3 u_fogOrigin;\r\n    in vec3 v_fogPos;\r\n" + //
@@ -444,8 +435,15 @@ public class TerrainShaders {
 				"void main() {\r\n" + //
 				"   vec2 d2 = min(position - mapBounds.xy, mapBounds.zw - position);\r\n" + //
 				"   float d1 = clamp(min(d2.x, d2.y) / 64.0 + 1.0, 0.0, 1.0);\r\n" + //
-				"   float fogOfWarData = u_objectFog > 0.5 ? 0.0 : softFog(fogOfWarMap, v_suv);\r\n" + //
-				"	color = texture(water_textures, vec3(UV, current_texture)) * vec4(vertexColor.rgb * d1 * shadeColor * (1.0 - fogOfWarData), vertexColor.a);\r\n"
+				"   float fogOfWarData = softFog(fogOfWarMap, v_suv);\r\n" + //
+				"   vec3 fogTint = vec3(1.0 - fogOfWarData);\r\n" + //
+				"   if (u_objectFog > 0.5) {\r\n" + //
+				"     fogTint = fogOfWarData <= u_foggedObject.a\r\n" + //
+				"       ? mix(vec3(1.0), u_foggedObject.rgb, fogOfWarData / u_foggedObject.a)\r\n" + //
+				"       : mix(u_foggedObject.rgb, u_maskedObject.rgb, (fogOfWarData - u_foggedObject.a) / (u_maskedObject.a - u_foggedObject.a));\r\n"
+				+ //
+				"   }\r\n" + //
+				"	color = texture(water_textures, vec3(UV, current_texture)) * vec4(vertexColor.rgb * d1 * shadeColor * fogTint, vertexColor.a);\r\n"
 				+ //
 				"   if (u_shadowMaskStrength > 0.0) {\r\n" + //
 				"     vec2 screen = v_clip.xy / v_clip.z * 0.5 + 0.5;\r\n" + //
