@@ -24,4 +24,29 @@ class SellStockStateTest {
 		assertEquals(1, state.getStock());
 		assertNotEquals(seen, state.getVersion(), "the restock");
 	}
+
+	@Test
+	void aScriptCanStockSomethingThatIsSoldOnce() {
+		final SellStockState state = new SellStockState(0, 100, 1);
+		state.setStock(1, 0);
+		state.update(1);
+		assertEquals(1, state.getStock());
+		assertEquals(true, state.chargeStock(1));
+		state.restoreStock(1);
+		assertEquals(1, state.getStock(), "a sale that did not go through");
+		assertEquals(true, state.chargeStock(1));
+		state.update(1000);
+		assertEquals(0, state.getStock(), "no refill");
+		assertEquals(false, state.chargeStock(1));
+	}
+
+	/** Seen in the original game (1.29.2) at a Marketplace. */
+	@Test
+	void aScriptCannotStockMoreThanTheMaximum() {
+		final SellStockState state = new SellStockState(0, 100, 1);
+		state.setStock(5, 2);
+		assertEquals(2, state.getStock());
+		state.restoreStock(1);
+		assertEquals(2, state.getStock());
+	}
 }
