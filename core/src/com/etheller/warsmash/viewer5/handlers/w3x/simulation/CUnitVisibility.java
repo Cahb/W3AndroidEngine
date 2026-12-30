@@ -102,8 +102,9 @@ final class CUnitVisibility {
 			}
 			return false;
 		}
-		if (CTargetType.namesAllKinds(targetsAllowed, self.targetedAs) || (!targetsAllowed.contains(CTargetType.GROUND)
-				&& !targetsAllowed.contains(CTargetType.STRUCTURE) && !targetsAllowed.contains(CTargetType.AIR))) {
+		if (CTargetType.namesAKind(targetsAllowed, self.targetedAs) || (!targetsAllowed.contains(CTargetType.GROUND)
+				&& !targetsAllowed.contains(CTargetType.STRUCTURE) && !targetsAllowed.contains(CTargetType.AIR)
+				&& !targetsAllowed.contains(CTargetType.WARD))) {
 			final int sourcePlayerIndex = source.getPlayerIndex();
 			final CPlayer sourcePlayer = simulation.getPlayer(sourcePlayerIndex);
 			// "player" names the caster's own units, "friend" those and the allies' ones. Measured on 1.29: "allies"

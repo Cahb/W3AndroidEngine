@@ -51,21 +51,36 @@ public enum CTargetType implements CHandle {
 	public final static CTargetType[] VALUES = values();
 
 	/**
-	 * Whether the allowed targets name every kind of thing a unit is targeted as, as "ground" or "structure". A map can
-	 * list there what the unit is as well ("ancient,ground,hero,mechanical"); that is weighed on its own, from the unit
-	 * itself, and refuses nothing here: "ground,structure" takes a ship that is targeted as a ground unit and a hero.
+	 * Whether the allowed targets name what a unit is targeted as. Measured on 1.29: of "air", "ground", "structure" and
+	 * "ward" one in common is enough, so "ground" takes a rabbit that is targeted as "ground,ward". A map can list there
+	 * what the unit is as well ("ancient,ground,hero,mechanical"); that is weighed on its own, from the unit itself, and
+	 * refuses nothing here.
 	 */
-	public static boolean namesAllKinds(final Set<CTargetType> targetsAllowed, final Set<CTargetType> targetedAs) {
+	public static boolean namesAKind(final Set<CTargetType> targetsAllowed, final Set<CTargetType> targetedAs) {
 		if (targetsAllowed.containsAll(targetedAs)) {
 			return true;
 		}
+		boolean kind = false;
+		boolean refused = false;
 		// Asked for every unit a fight looks at: going through the set itself would make an iterator each time.
 		for (final CTargetType type : VALUES) {
-			if (targetedAs.contains(type) && !targetsAllowed.contains(type) && !type.isWhatAUnitIs()) {
-				return false;
+			if (targetedAs.contains(type) && !type.isWhatAUnitIs()) {
+				if (type.isMainKind()) {
+					if (targetsAllowed.contains(type)) {
+						return true;
+					}
+					kind = true;
+				}
+				else {
+					refused |= !targetsAllowed.contains(type);
+				}
 			}
 		}
-		return true;
+		return !kind && !refused;
+	}
+
+	private boolean isMainKind() {
+		return (this == AIR) || (this == GROUND) || (this == STRUCTURE) || (this == WARD);
 	}
 
 	private boolean isWhatAUnitIs() {

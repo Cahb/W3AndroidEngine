@@ -12,10 +12,22 @@ class TargetKindsTest {
 	void whatAUnitIsBesideItsKindRefusesNothing() {
 		final EnumSet<CTargetType> board = EnumSet.of(CTargetType.GROUND, CTargetType.MECHANICAL, CTargetType.NOTSELF,
 				CTargetType.ORGANIC, CTargetType.STRUCTURE);
-		assertTrue(CTargetType.namesAllKinds(board,
+		assertTrue(CTargetType.namesAKind(board,
 				EnumSet.of(CTargetType.ANCIENT, CTargetType.GROUND, CTargetType.HERO, CTargetType.MECHANICAL)));
-		assertTrue(CTargetType.namesAllKinds(board, EnumSet.of(CTargetType.STRUCTURE)));
-		assertFalse(CTargetType.namesAllKinds(board, EnumSet.of(CTargetType.AIR, CTargetType.HERO)));
-		assertFalse(CTargetType.namesAllKinds(board, EnumSet.of(CTargetType.GROUND, CTargetType.WARD)));
+		assertTrue(CTargetType.namesAKind(board, EnumSet.of(CTargetType.STRUCTURE)));
+		assertFalse(CTargetType.namesAKind(board, EnumSet.of(CTargetType.AIR, CTargetType.HERO)));
+	}
+
+	/** Measured on 1.29: spells for one, two and three kinds on units targeted as one or two. */
+	@Test
+	void oneKindInCommonIsEnough() {
+		final EnumSet<CTargetType> rabbit = EnumSet.of(CTargetType.GROUND, CTargetType.WARD);
+		assertTrue(CTargetType.namesAKind(EnumSet.of(CTargetType.GROUND, CTargetType.NONHERO), rabbit));
+		assertTrue(CTargetType.namesAKind(EnumSet.of(CTargetType.WARD), rabbit));
+		assertTrue(CTargetType.namesAKind(EnumSet.of(CTargetType.GROUND, CTargetType.STRUCTURE), rabbit));
+		assertFalse(CTargetType.namesAKind(EnumSet.of(CTargetType.AIR), rabbit));
+		assertFalse(CTargetType.namesAKind(EnumSet.of(CTargetType.STRUCTURE), rabbit));
+		assertFalse(CTargetType.namesAKind(EnumSet.of(CTargetType.GROUND), EnumSet.of(CTargetType.WARD)));
+		assertFalse(CTargetType.namesAKind(EnumSet.of(CTargetType.WARD), EnumSet.of(CTargetType.GROUND)));
 	}
 }
