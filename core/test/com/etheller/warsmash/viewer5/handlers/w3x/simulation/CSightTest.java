@@ -250,6 +250,27 @@ class CSightTest {
 		assertFalse(seen[AT + 1][AT + 4]);
 	}
 
+	/** Measured on 1.29 with a Goblin Merchant on two places of the grid, from eight sides at 400. */
+	@Test
+	void aStructureIsSeenWholeFromEverySideAndHidesWhatIsBehind() throws IOException {
+		final int[] pixels = new int[64];
+		Arrays.fill(pixels, 0xFFFF0000);
+		final int[][] sides = { { -4, 0 }, { 4, 0 }, { 0, -4 }, { 0, 4 }, { -3, -3 }, { 3, -3 }, { -3, 3 }, { 3, 3 } };
+		for (final int shift : new int[] { 0, 64 }) {
+			final float x = (AT * 128) + shift;
+			final RemovablePathingMapInstance shop = this.grid.createRemovablePathingOverlayTexture(x, x, 0,
+					new ArgbImage(8, 8, pixels));
+			shop.setStructure(true);
+			shop.setOccluderHeight(200);
+			shop.add();
+			for (final int[] side : sides) {
+				assertTrue(seenFrom(AT + side[0], AT + side[1], 8, false)[AT][AT], shift + " from " + Arrays.toString(side));
+			}
+			assertFalse(seenFrom(AT - 4, AT, 8, false)[AT][AT + 2], "behind it");
+			shop.remove();
+		}
+	}
+
 	@Test
 	void aTreeOnTheBorderOfTwoCellsStandsInTheWayInTheOneOfItsMiddle() throws IOException {
 		final CDestructableType type = TestObjects.allocate(CDestructableType.class);
@@ -415,7 +436,8 @@ class CSightTest {
 		final CPlayerFogOfWar other = new CPlayerFogOfWar(this.grid);
 		look(other, middle(AT - 5), middle(AT), 9, false, false);
 		assertTrue(seen(other)[AT][AT - 1]);
-		assertFalse(seen(other)[AT][AT]);
+		assertTrue(seen(other)[AT][AT], "all of the structure (measured)");
+		assertFalse(seen(other)[AT][AT + 2]);
 	}
 
 	@Test

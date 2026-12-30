@@ -1,6 +1,7 @@
 package com.etheller.warsmash.viewer5.handlers.w3x.simulation.players.vision;
 
 import java.util.Arrays;
+import java.util.List;
 
 import com.etheller.warsmash.viewer5.handlers.w3x.environment.PathingGrid;
 import com.etheller.warsmash.viewer5.handlers.w3x.environment.PathingGrid.RemovablePathingMapInstance;
@@ -34,6 +35,7 @@ public final class CSightHeights {
 	/** For each level a viewer has looked from, a bit for every cell of the fog of war that is higher. */
 	private final long[][] higherThan = new long[Byte.MAX_VALUE + 1][];
 	private final int[] changes = new int[CHANGES * 4];
+	private List<RemovablePathingMapInstance> structures;
 	private int overlayVersion;
 	private int version;
 	/** What the walk of one viewer found of each cell. */
@@ -59,6 +61,7 @@ public final class CSightHeights {
 		}
 		this.overlayVersion = pathingGrid.getOverlayVersion();
 		this.levels = collectLevels();
+		this.structures = pathingGrid.collectSightBlockingStructures();
 		for (final byte level : this.terrainLevels) {
 			getHigherThan(level);
 		}
@@ -70,6 +73,7 @@ public final class CSightHeights {
 		if (current != this.overlayVersion) {
 			final int count = this.pathingGrid.collectOverlayChanges(this.overlayVersion, this.changes);
 			this.overlayVersion = current;
+			this.structures = this.pathingGrid.collectSightBlockingStructures();
 			boolean changed = false;
 			if (count < 0) {
 				final byte[] collected = collectLevels();
@@ -199,8 +203,63 @@ public final class CSightHeights {
 			else {
 				walkWithout(own, viewerX, viewerY, radius, viewerLevel);
 			}
+			showWholeStructures(viewerX, viewerY, radius, own);
 		}
 		return this.count;
+	}
+
+	/**
+	 * Measured on 1.29: a structure that blocks sight is seen from all sides, its middle too, so who sees one of its
+	 * cells sees all of them that are in reach.
+	 */
+	private void showWholeStructures(final int viewerX, final int viewerY, final int radius,
+			final RemovablePathingMapInstance own) {
+		final int walked = this.count;
+		for (final RemovablePathingMapInstance structure : this.structures) {
+			if (structure == own) {
+				continue;
+			}
+			final int[] cells = structure.getCells();
+			final int minX = Math.max(Math.max(cells[0], 0) / CPlayerFogOfWar.PATHING_RATIO, viewerX - radius);
+			final int minY = Math.max(Math.max(cells[1], 0) / CPlayerFogOfWar.PATHING_RATIO, viewerY - radius);
+			final int maxX = Math.min(Math.min(cells[2] / CPlayerFogOfWar.PATHING_RATIO, this.columns - 1),
+					viewerX + radius);
+			final int maxY = Math.min(Math.min(cells[3] / CPlayerFogOfWar.PATHING_RATIO, this.rows - 1),
+					viewerY + radius);
+			boolean seen = false;
+			boolean whole = true;
+			for (int y = minY; y <= maxY; y++) {
+				for (int x = minX; x <= maxX; x++) {
+					if (structure.occludesCell(x, y)) {
+						final boolean cellSeen = isSeen((y * this.stride) + x, walked);
+						seen |= cellSeen;
+						whole &= cellSeen;
+					}
+				}
+			}
+			if (!seen || whole) {
+				continue;
+			}
+			for (int y = minY; y <= maxY; y++) {
+				for (int x = minX; x <= maxX; x++) {
+					final int cell = (y * this.stride) + x;
+					if (structure.occludesCell(x, y) && !isSeen(cell, walked)
+							&& CPlayerFogOfWar.isInSight(x - viewerX, y - viewerY, radius)) {
+						add(cell, 1);
+					}
+				}
+			}
+		}
+	}
+
+	private boolean isSeen(final int cell, final int parts) {
+		for (int i = 0; i < parts; i++) {
+			final int bit = cell - this.firstCells[i];
+			if ((bit >= 0) && (bit < 64) && (((this.masks[i] >>> bit) & 1) != 0)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public int[] getFirstCells() {
