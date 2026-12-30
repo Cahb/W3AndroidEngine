@@ -103,8 +103,8 @@ final class MeleeUIMinimapPanel {
 	private static final int MINIMAP_ALLY_PING_DEATH = 5;
 	/** The blight's color is the mean of its picture, for which a small one is enough. */
 	private static final int BLIGHT_COLOR_PICTURE_SIZE = 32;
-	// Measured on 1.29: the signal is gone about 5 s after the click, its death included.
-	private static final float MINIMAP_SIGNAL_SECONDS = 4.6f;
+	/** Recorded on 1.29: four signals were gone 5.2 to 5.5 seconds after the click, the third of a second of their end included. */
+	private static final float MINIMAP_SIGNAL_SECONDS = 5f;
 	private static final float ATTACK_PING_SECONDS = 4.6f;
 	// Measured on 1.29: with AttackNotifyDelay 30 the next alert of a player comes 13.7 to 13.9 s after the last, for a
 	// fight elsewhere (800 or 4800 away), and 18 s after it, for an ally 36 s, where the last one was (300 away is still
@@ -266,7 +266,7 @@ final class MeleeUIMinimapPanel {
 	/**
 	 * The signal shows on the minimaps of the sender and of the sender's allies: the sender's at once, the allies' when
 	 * the signal reaches them as the sender's command. Measured on 1.29: the signal is the ping model's "AllyPing"
-	 * exclamation mark in the sender's player colour.
+	 * exclamation mark in the sender's player colour, its rings going over the frame of the minimap.
 	 */
 	void sendMinimapSignal(final float x, final float y) {
 		this.ui.minimapSignalTargeting = false;
@@ -281,7 +281,7 @@ final class MeleeUIMinimapPanel {
 				? players.playerColor[playerIndex]
 				: this.ui.war3MapViewer.simulation.getPlayer(playerIndex).getColor());
 		pingMinimap(x, y, MINIMAP_SIGNAL_SECONDS, (rgba >>> 24) & 0xFF, (rgba >>> 16) & 0xFF, (rgba >>> 8) & 0xFF,
-				MINIMAP_ALLY_PING_BIRTH, MINIMAP_ALLY_PING_STAND, MINIMAP_ALLY_PING_DEATH, false);
+				MINIMAP_ALLY_PING_BIRTH, MINIMAP_ALLY_PING_STAND, MINIMAP_ALLY_PING_DEATH, true);
 		this.ui.war3MapViewer.getUiSounds().getSound("MapPing").play(this.ui.uiScene.audioContext, 0, 0, 0);
 	}
 
@@ -778,7 +778,7 @@ final class MeleeUIMinimapPanel {
 		}
 		final int[] color = attackPingColor();
 		pingMinimap(x, y, ATTACK_PING_SECONDS, color[0], color[1], color[2], MINIMAP_PING_BIRTH,
-				MINIMAP_PING_STAND, MINIMAP_PING_DEATH, false);
+				MINIMAP_PING_STAND, MINIMAP_PING_DEATH, true);
 		this.ui.getCameraManager().setQuickPosition(x, y);
 	}
 
@@ -837,7 +837,9 @@ final class MeleeUIMinimapPanel {
 
 	/**
 	 * Measured on 1.29: PingMinimap shows the model's stand, the ring with its arrows drawn in as notches, in the ping
-	 * colour; PingMinimapEx keeps the arrows orbiting wide around the ring, as its birth does.
+	 * colour. PingMinimapEx without extra effects shows the stand at once too, a second ring going out from the
+	 * middle, and is not cut at the edge of the minimap. With extra effects it is the "AllyPing" exclamation mark. The
+	 * birth, the arrows flying in, is only the alert of an attack.
 	 */
 	public void pingMinimap(final float x, final float y, final float duration) {
 		final int[] color = pingColor();
@@ -847,8 +849,12 @@ final class MeleeUIMinimapPanel {
 
 	public void pingMinimap(final float x, final float y, final float duration, final int red, final int green,
 			final int blue, final boolean extraEffects) {
-		pingMinimap(x, y, duration, red, green, blue, MINIMAP_PING_BIRTH, MINIMAP_PING_BIRTH, MINIMAP_PING_DEATH,
-				extraEffects);
+		if (extraEffects) {
+			pingMinimap(x, y, duration, red, green, blue, MINIMAP_ALLY_PING_BIRTH, MINIMAP_ALLY_PING_STAND,
+					MINIMAP_ALLY_PING_DEATH, true);
+			return;
+		}
+		pingMinimap(x, y, duration, red, green, blue, MINIMAP_PING_STAND, MINIMAP_PING_STAND, MINIMAP_PING_DEATH, true);
 	}
 
 	private void pingMinimap(final float x, final float y, final float duration, final int red, final int green,

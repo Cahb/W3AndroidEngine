@@ -244,7 +244,7 @@ class SavedChoicesTest {
 	}
 
 	@Test
-	void thePingsWithExtraEffectsAreNotCutToTheMinimap() throws ReflectiveOperationException {
+	void thePingsOfScriptsAreNotCutToTheMinimap() throws ReflectiveOperationException {
 		final MeleeUI ui = screen();
 		final Scene shown = TestObjects.allocate(SimpleScene.class);
 		TestObjects.set(shown, "camera", new Camera());
@@ -257,7 +257,7 @@ class SavedChoicesTest {
 		ui.pingMinimap(200, 300, 30, 10, 20, 30, false);
 		ui.pingMinimap(200, 300, 30, 10, 20, 30, true);
 		final List<?> running = (List<?>) TestObjects.get(ui.minimapPanel, "minimapPings");
-		assertEquals("ping", ((SpriteFrame) TestObjects.get(running.get(0), "frame")).getName());
+		assertEquals("wide ping", ((SpriteFrame) TestObjects.get(running.get(0), "frame")).getName());
 		final SpriteFrame large = (SpriteFrame) TestObjects.get(running.get(1), "frame");
 		assertEquals("wide ping", large.getName());
 		running.clear();
