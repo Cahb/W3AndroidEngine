@@ -1,6 +1,7 @@
 package com.etheller.warsmash.parsers.jass;
 
 import com.badlogic.gdx.math.Rectangle;
+import com.etheller.warsmash.util.WarsmashConstants;
 import com.etheller.interpreter.ast.value.BooleanJassValue;
 import com.etheller.interpreter.ast.value.HandleJassType;
 import com.etheller.interpreter.ast.value.HandleJassValue;
@@ -46,6 +47,26 @@ final class CameraNatives extends CommonNatives {
 		}
 		final float[] map = this.simulation.getDefaultCameraBounds();
 		return new Rectangle(map[0], map[1], map[2] - map[0], map[3] - map[1]);
+	}
+
+	/**
+	 * How long a timed pan takes here. A map's camera follows a unit by a pan of 0.25 s every 0.27 s; the timer is due
+	 * within a step, but the script runs at the step's end, so that the next pan comes 0.25 or 0.3 s later. The camera got
+	 * there and stood still until it came. In a timer's callback the pan therefore ends as long after the timer's own
+	 * time as asked, one step late as all of the picture is: never before the next one that is due in time.
+	 */
+	private float panSeconds(final float duration) {
+		final double due = this.simulation.getTimerFiringExactTime();
+		if ((duration <= 0) || Double.isNaN(due)) {
+			return duration;
+		}
+		return duration + panLead((this.simulation.getGameTurnTick() * (double) WarsmashConstants.SIMULATION_STEP_TIME) - due);
+	}
+
+	/** What is left of a step after the time a timer's callback comes late. */
+	static float panLead(final double late) {
+		final float step = WarsmashConstants.SIMULATION_STEP_TIME;
+		return step - (float) Math.max(0, Math.min(step, late));
 	}
 
 	private void registerCamera() {
@@ -150,7 +171,8 @@ final class CameraNatives extends CommonNatives {
 					final float x = arguments.get(0).visit(RealJassValueVisitor.getInstance()).floatValue();
 					final float y = arguments.get(1).visit(RealJassValueVisitor.getInstance()).floatValue();
 					final float duration = arguments.get(2).visit(RealJassValueVisitor.getInstance()).floatValue();
-					this.link.sendCamera(() -> meleeUI.getCameraManager().panToTimed(x, y, duration), duration);
+					final float seconds = panSeconds(duration);
+					this.link.sendCamera(() -> meleeUI.getCameraManager().panToTimed(x, y, seconds), seconds);
 					return null;
 				});
 		jassProgramVisitor.getJassNativeManager().createNative("PanCameraToWithZ",
@@ -172,10 +194,11 @@ final class CameraNatives extends CommonNatives {
 					final float zOffsetDest = arguments.get(2).visit(RealJassValueVisitor.getInstance())
 							.floatValue();
 					final float duration = arguments.get(3).visit(RealJassValueVisitor.getInstance()).floatValue();
+					final float seconds = panSeconds(duration);
 					this.link.sendCamera(() -> {
-						meleeUI.getCameraManager().panToTimed(x, y, duration);
+						meleeUI.getCameraManager().panToTimed(x, y, seconds);
 						meleeUI.getCameraManager().setTargetZOffset(zOffsetDest, duration);
-					}, duration);
+					}, seconds);
 					return null;
 				});
 		jassProgramVisitor.getJassNativeManager().createNative("GetCameraField",
