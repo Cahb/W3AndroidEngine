@@ -1319,6 +1319,9 @@ final class MeleeUIInput {
 								}
 								this.ui.selectedSoundCount = 0;
 							}
+							else if (orderToItemWithoutRoom(rayPickUnit.getSimulationWidget(), itemPicker)) {
+								this.ui.war3MapViewer.showTargetFeedback(rayPickUnit);
+							}
 							else {
 								rightClickMove(screenX, worldScreenY);
 							}
@@ -1513,6 +1516,29 @@ final class MeleeUIInput {
 				&& (ItemPickupChooser.takingInventory(this.ui.war3MapViewer.simulation,
 						this.ui.selectedUnits.get(0).getSimulationUnit(), this.ui.localPlayer.getId(),
 						(CItem) widget) != null);
+	}
+
+	/**
+	 * A right click on an item with a full inventory is no walk to the ground behind it: the order is given, scripts
+	 * hear of it, and the game refuses it with its message.
+	 */
+	private boolean orderToItemWithoutRoom(final CWidget target, final CUnit itemPicker) {
+		SimThreadGuard.assertSim();
+		if (!(target instanceof CItem)) {
+			return false;
+		}
+		for (final RenderUnit unit : this.ui.selectedUnits) {
+			final CUnit simUnit = unit.getSimulationUnit();
+			final CAbilityInventory inventory = simUnit.getInventoryData();
+			if (((itemPicker == null) || (itemPicker == simUnit)) && (inventory != null)
+					&& isControlledByLocalPlayer(unit)
+					&& inventory.lacksRoomFor(this.ui.war3MapViewer.simulation, simUnit, (CItem) target)) {
+				this.ui.unitOrderListener.issueTargetOrder(simUnit.getHandleId(), inventory.getHandleId(),
+						OrderIds.smart, target.getHandleId(), isShiftDown());
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

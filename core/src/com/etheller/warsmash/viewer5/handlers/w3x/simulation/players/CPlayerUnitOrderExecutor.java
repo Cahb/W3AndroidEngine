@@ -69,8 +69,12 @@ public class CPlayerUnitOrderExecutor implements CPlayerUnitOrderListener {
 		}
 		if ((this.playerIndex == unit.getPlayerIndex()) || sharedControl(unit)) {
 			noteCommand(unit, abilityHandleId, orderId);
-			unit.order(this.game,
-					new COrderTargetWidget(this.playerIndex, abilityHandleId, orderId, targetHandleId, queue), queue);
+			final COrderTargetWidget order = new COrderTargetWidget(this.playerIndex, abilityHandleId, orderId,
+					targetHandleId, queue);
+			if (!queue && unit.refusesItemWithoutRoom(this.game, order)) {
+				return;
+			}
+			unit.order(this.game, order, queue);
 		}
 	}
 
