@@ -22,7 +22,6 @@ import com.etheller.warsmash.viewer5.handlers.w3x.simulation.behaviors.CBehavior
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.behaviors.CBehaviorMove;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.combat.CAttackType;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.combat.attacks.CUnitAttack;
-import com.etheller.warsmash.viewer5.handlers.w3x.simulation.data.CUnitRace;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.orders.COrder;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.orders.COrderTargetPoint;
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.orders.OrderIds;
@@ -352,7 +351,7 @@ final class CUnitAggro {
 	 */
 	static void acquireAttackerOnHit(final CUnit self, final CSimulation simulation, final CUnit source,
 			final boolean answered) {
-		if (answered && (source != null) && (source != self)
+		if (answered && (source != null) && (source != self) && !isCritter(self)
 				&& !((self.aggro.pendingAttackBackSource != null) && self.aggro.pendingAttackBackWasHit)
 				&& (isIdleForAttack(self) || isReturningFromLostTarget(self))
 				&& (attackBackAttack(self, simulation, source) != null)) {
@@ -395,7 +394,7 @@ final class CUnitAggro {
 		final boolean critter = isCritter(self);
 		if (source.isDead() || source.isHidden() || source.isRemovedFromGame()
 				|| !(isIdleForAttack(self) || isReturningFromLostTarget(self) || isAttackMoving(self)
-				|| (critter && isFleeing(self)))) {
+				|| (critter && (isFleeing(self) || (wasHit && isInFightOfItsOwn(self)))))) {
 			return;
 		}
 		final CUnit attacker = source;
@@ -418,8 +417,10 @@ final class CUnitAggro {
 		}
 		// Measured on 1.29: a unit whose automatic attacks are off (Wind Walk) does not answer a hit; it runs. It
 		// still answers a call for help.
+		// Measured on 1.29: a critter that can attack (an antelope of Jungle Trolls) runs from every hit all the same,
+		// also out of a fight it began.
 		final boolean foundMatchingReturnFireAttack = (self.auto.autoAttack || help || !wasHit)
-				&& attackBack(self, simulation, source);
+				&& !(critter && wasHit) && attackBack(self, simulation, source);
 		if (help && foundMatchingReturnFireAttack) {
 			self.aggro.fightFromHelpCall = true;
 		}
@@ -454,6 +455,12 @@ final class CUnitAggro {
 				simulation.getHarmfulAreas().runFrom(simulation, self, source,
 						attackBlockedByImmunity(self, simulation, source));
 				return;
+			}
+			if (critter) {
+				// Measured on 1.29 (antelope of Jungle Trolls): it stays where the run ended, also when it was hit in a
+				// fight it had begun, and does not go back to its spot.
+				endFightWithoutReturn(self);
+				self.aggro.guardReturn = CUnit.GUARD_RETURN_NONE;
 			}
 			// Measured on 1.29: the run is a real order (order events fire) to a point 300 (a critter's 500) straight
 			// away from the source whatever the unit's speed, a hero's too; like any move it ends a little short of the
@@ -516,10 +523,11 @@ final class CUnitAggro {
 
 	/**
 	 * Measured on 1.29: a critter (a Sheep, of any owner) runs 500 instead of 300, runs when it hears a call for
-	 * help, and is the only unit that runs from a source its owner is passive toward.
+	 * help, and is the only unit that runs from a source its owner is passive toward. What makes it one is Wander, not
+	 * its race: a Sheep without Wander runs 300 like others, a creep with Wander runs 500 and does not strike back.
 	 */
 	static boolean isCritter(final CUnit self) {
-		return self.unitType.getRace() == CUnitRace.CRITTERS;
+		return self.isWanderer();
 	}
 
 	/**
