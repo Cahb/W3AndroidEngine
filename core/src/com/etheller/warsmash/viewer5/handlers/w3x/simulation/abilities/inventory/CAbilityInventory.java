@@ -5,6 +5,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.generic.GenericSingleIconPassiveAbility;
+import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.generic.AbstractCAbilityPassiveNoOrders;
+import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.item.CAbilityItemManaBonus;
+import com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilitybuilder.ability.AbilityBuilderPassiveAbility;
 import com.etheller.warsmash.util.WarsmashConstants;
 import com.etheller.warsmash.util.War3ID;
 import com.etheller.warsmash.viewer5.handlers.w3x.save.SavedTransient;
@@ -202,7 +206,7 @@ public class CAbilityInventory extends AbstractGenericNoIconAbility {
 			}
 			final List<CAbility> itemsHeldAbilitiesForSlot = this.itemsHeldAbilities[slot];
 			if (!itemsHeldAbilitiesForSlot.isEmpty()) {
-				final CAbility cAbility = itemsHeldAbilitiesForSlot.get(0);
+				final CAbility cAbility = usedOf(itemsHeldAbilitiesForSlot);
 				int forwardedOrderId = orderId;
 				if (cAbility instanceof SingleOrderAbility) {
 					forwardedOrderId = ((SingleOrderAbility) cAbility).getBaseOrderId();
@@ -414,7 +418,27 @@ public class CAbilityInventory extends AbstractGenericNoIconAbility {
 			return null;
 		}
 		final int slot = itemUseSlot(game, orderId);
-		return (slot < 0) || this.itemsHeldAbilities[slot].isEmpty() ? null : this.itemsHeldAbilities[slot].get(0);
+		return (slot < 0) || this.itemsHeldAbilities[slot].isEmpty() ? null : usedOf(this.itemsHeldAbilities[slot]);
+	}
+
+	/**
+	 * The one of an item's abilities that a click on it uses: the first that takes orders, for a staff may list the
+	 * armor it gives before its spell. An item with bonuses only answers with the first of them.
+	 */
+	private static CAbility usedOf(final List<CAbility> itemAbilities) {
+		for (final CAbility ability : itemAbilities) {
+			if (!isPassive(ability)) {
+				return ability;
+			}
+		}
+		return itemAbilities.get(0);
+	}
+
+	/** One that works by what it puts on its unit, and not by orders. */
+	public static boolean isPassive(final CAbility ability) {
+		return (ability instanceof GenericSingleIconPassiveAbility)
+				|| (ability instanceof AbstractCAbilityPassiveNoOrders)
+				|| (ability instanceof AbilityBuilderPassiveAbility) || (ability instanceof CAbilityItemManaBonus);
 	}
 
 	/** The spell book carried in the slot an item-use order names, or null if the order is not for one. */
@@ -483,7 +507,7 @@ public class CAbilityInventory extends AbstractGenericNoIconAbility {
 			}
 			final List<CAbility> itemsHeldAbilitiesForSlot = this.itemsHeldAbilities[slot];
 			if (!itemsHeldAbilitiesForSlot.isEmpty()) {
-				final CAbility ability = itemsHeldAbilitiesForSlot.get(0);
+				final CAbility ability = usedOf(itemsHeldAbilitiesForSlot);
 				int forwardedOrderId = orderId;
 				if (ability instanceof SingleOrderAbility) {
 					forwardedOrderId = ((SingleOrderAbility) ability).getBaseOrderId();
@@ -525,7 +549,7 @@ public class CAbilityInventory extends AbstractGenericNoIconAbility {
 			}
 			final List<CAbility> itemsHeldAbilitiesForSlot = this.itemsHeldAbilities[slot];
 			if (!itemsHeldAbilitiesForSlot.isEmpty()) {
-				final CAbility ability = itemsHeldAbilitiesForSlot.get(0);
+				final CAbility ability = usedOf(itemsHeldAbilitiesForSlot);
 				int forwardedOrderId = orderId;
 				if (ability instanceof SingleOrderAbility) {
 					forwardedOrderId = ((SingleOrderAbility) ability).getBaseOrderId();
@@ -550,7 +574,7 @@ public class CAbilityInventory extends AbstractGenericNoIconAbility {
 			}
 			final List<CAbility> itemsHeldAbilitiesForSlot = this.itemsHeldAbilities[slot];
 			if (!itemsHeldAbilitiesForSlot.isEmpty()) {
-				final CAbility ability = itemsHeldAbilitiesForSlot.get(0);
+				final CAbility ability = usedOf(itemsHeldAbilitiesForSlot);
 				int forwardedOrderId = orderId;
 				if (ability instanceof SingleOrderAbility) {
 					forwardedOrderId = ((SingleOrderAbility) ability).getBaseOrderId();
@@ -640,7 +664,7 @@ public class CAbilityInventory extends AbstractGenericNoIconAbility {
 					}
 					final List<CAbility> itemsHeldAbilitiesForSlot = this.itemsHeldAbilities[slot];
 					if (!itemsHeldAbilitiesForSlot.isEmpty()) {
-						final CAbility ability = itemsHeldAbilitiesForSlot.get(0);
+						final CAbility ability = usedOf(itemsHeldAbilitiesForSlot);
 						int forwardedOrderId = orderId;
 						if (ability instanceof SingleOrderAbility) {
 							forwardedOrderId = ((SingleOrderAbility) ability).getBaseOrderId();
@@ -699,7 +723,7 @@ public class CAbilityInventory extends AbstractGenericNoIconAbility {
 				}
 				final List<CAbility> itemsHeldAbilitiesForSlot = this.itemsHeldAbilities[slot];
 				if (!itemsHeldAbilitiesForSlot.isEmpty()) {
-					final CAbility ability = itemsHeldAbilitiesForSlot.get(0);
+					final CAbility ability = usedOf(itemsHeldAbilitiesForSlot);
 					int forwardedOrderId = orderId;
 					if (ability instanceof SingleOrderAbility) {
 						forwardedOrderId = ((SingleOrderAbility) ability).getBaseOrderId();
@@ -730,7 +754,7 @@ public class CAbilityInventory extends AbstractGenericNoIconAbility {
 			}
 			final List<CAbility> itemsHeldAbilitiesForSlot = this.itemsHeldAbilities[slot];
 			if (!itemsHeldAbilitiesForSlot.isEmpty()) {
-				final CAbility ability = itemsHeldAbilitiesForSlot.get(0);
+				final CAbility ability = usedOf(itemsHeldAbilitiesForSlot);
 				int forwardedOrderId = orderId;
 				if (ability instanceof SingleOrderAbility) {
 					forwardedOrderId = ((SingleOrderAbility) ability).getBaseOrderId();
@@ -767,7 +791,7 @@ public class CAbilityInventory extends AbstractGenericNoIconAbility {
 				else {
 					final List<CAbility> itemsHeldAbilitiesForSlot = this.itemsHeldAbilities[slot];
 					if (!itemsHeldAbilitiesForSlot.isEmpty()) {
-						final CAbility ability = itemsHeldAbilitiesForSlot.get(0);
+						final CAbility ability = usedOf(itemsHeldAbilitiesForSlot);
 						int forwardedOrderId = orderId;
 						if (ability instanceof SingleOrderAbility) {
 							forwardedOrderId = ((SingleOrderAbility) ability).getBaseOrderId();
