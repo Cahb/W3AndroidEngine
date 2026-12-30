@@ -26,7 +26,8 @@ import com.etheller.warsmash.viewer5.handlers.w3x.simulation.trigger.enumtypes.C
 import com.etheller.warsmash.viewer5.handlers.w3x.simulation.trigger.enumtypes.CWeaponSoundTypeJass;
 
 public class CAbilityClusterRockets extends CAbilityPointTargetSpellBase {
-	private static final float MISSILE_ARRIVAL_DELAY = 1.0f;
+	/** Measured on 1.29: the first hit comes 0.78 to 0.8 s after the cast from 600 as from 750 away. */
+	private static final float MISSILE_ARRIVAL_DELAY = 0.8f;
 	private static final float PER_ROCKET_DELAY = 0.01f;
 	private final Rectangle recycleRect = new Rectangle();
 	private float buildingReduction;
@@ -81,7 +82,8 @@ public class CAbilityClusterRockets extends CAbilityPointTargetSpellBase {
 
 		final int expectedMissileCount = (int) StrictMath.ceil((this.effectDuration) / PER_ROCKET_DELAY);
 		this.missileLaunchingEndTick = gameTurnTick + durationTicks;
-		if (expectedMissileCount > this.missileCount) {
+		// Without a duration (maps that only want the salvo) all the rockets still go up, spread over the area.
+		if ((expectedMissileCount > this.missileCount) || (durationTicks <= 0)) {
 			final int shortenedDurationTicks = this.missileCount
 					* CTimer.ceilSteps(PER_ROCKET_DELAY);
 			this.missileLaunchingEndTick = gameTurnTick + shortenedDurationTicks;
@@ -122,7 +124,10 @@ public class CAbilityClusterRockets extends CAbilityPointTargetSpellBase {
 					+ CTimer.ceilSteps(PER_ROCKET_DELAY);
 			this.currentMissile++;
 		}
-		if (gameTurnTick >= this.nextWaveTick) {
+		// Measured on 1.29: the first wave does damage too, and with a duration of 1 s and 0.25 s between the waves there
+		// are four, none at the very end; without a duration there is the one.
+		if ((gameTurnTick >= this.nextWaveTick)
+				&& ((this.currentWave == 0) || (gameTurnTick < this.effectDurationEndTick))) {
 			this.currentWave++;
 			final List<CUnit> damageTargets = new ArrayList<>();
 			simulation.getWorldCollision()
@@ -142,28 +147,25 @@ public class CAbilityClusterRockets extends CAbilityPointTargetSpellBase {
 			if (this.currentWave == 1) {
 				// stun
 				for (final CUnit damageTarget : damageTargets) {
-					damageTarget.raiseSpellEffectHitEvents(simulation, unit, 1);
 					damageTarget.add(simulation, new CBuffRockets(simulation.getHandleIdAllocator().createId(),
 							this.buffId, getDurationForTarget(damageTarget), this.effectDurationEndTick));
 				}
 			}
-			else {
-				float damagePerTarget = this.damage;
-				if ((damagePerTarget * damageTargets.size()) > this.maximumDamagePerWave) {
-					damagePerTarget = this.maximumDamagePerWave / damageTargets.size();
+			float damagePerTarget = this.damage;
+			if ((damagePerTarget * damageTargets.size()) > this.maximumDamagePerWave) {
+				damagePerTarget = this.maximumDamagePerWave / damageTargets.size();
+			}
+			final float damagePerTargetBuilding = damagePerTarget * (this.buildingReduction);
+			for (final CUnit damageTarget : damageTargets) {
+				float thisTargetDamage;
+				if (damageTarget.isBuilding()) {
+					thisTargetDamage = damagePerTargetBuilding;
 				}
-				final float damagePerTargetBuilding = damagePerTarget * (this.buildingReduction);
-				for (final CUnit damageTarget : damageTargets) {
-					float thisTargetDamage;
-					if (damageTarget.isBuilding()) {
-						thisTargetDamage = damagePerTargetBuilding;
-					}
-					else {
-						thisTargetDamage = damagePerTarget;
-					}
-					damageTarget.damage(simulation, unit, DAMAGE_FLAGS, CAttackType.SPELLS, CDamageType.FIRE,
-							CWeaponSoundTypeJass.WHOKNOWS.name(), thisTargetDamage);
+				else {
+					thisTargetDamage = damagePerTarget;
 				}
+				damageTarget.damage(simulation, unit, DAMAGE_FLAGS, CAttackType.SPELLS, CDamageType.FIRE,
+						CWeaponSoundTypeJass.WHOKNOWS.name(), thisTargetDamage);
 			}
 			this.nextWaveTick = gameTurnTick
 					+ CTimer.ceilSteps(this.damageInterval);
