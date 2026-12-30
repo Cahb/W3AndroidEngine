@@ -31,6 +31,7 @@ import com.etheller.warsmash.viewer5.gl.DrawState;
 import com.etheller.warsmash.viewer5.handlers.w3x.AnimationTokens.PrimaryTag;
 import com.hiveworkshop.rms.parsers.mdlx.MdlxAttachment;
 import com.hiveworkshop.rms.parsers.mdlx.MdlxBone;
+import com.hiveworkshop.rms.parsers.mdlx.MdlxGenericObject;
 import com.hiveworkshop.rms.parsers.mdlx.MdlxCamera;
 import com.hiveworkshop.rms.parsers.mdlx.MdlxCollisionShape;
 import com.hiveworkshop.rms.parsers.mdlx.MdlxEventObject;
@@ -1184,6 +1185,7 @@ public class MdxModel extends com.etheller.warsmash.viewer5.Model<MdxHandler> {
 				this.objectUnits = new ArrayList<>();
 				final List<Runnable> units = this.objectUnits;
 				model.pivotPoints = parser.getPivotPoints();
+				giveShapeABone(parser);
 
 				// Tracks the IDs of all generic objects
 				int objectId = 0;
@@ -1323,6 +1325,30 @@ public class MdxModel extends com.etheller.warsmash.viewer5.Model<MdxHandler> {
 				}
 			}
 		}
+	}
+
+	/**
+	 * A mesh is placed in the world by its bones. One in a file without any (weapons that maps attach to the hands of
+	 * heroes) would be drawn at the middle of the map, wherever its model is: it hangs on a bone that rests at its root.
+	 */
+	static void giveShapeABone(final MdlxModel parser) {
+		if (!parser.getBones().isEmpty() || parser.getGeosets().isEmpty()) {
+			return;
+		}
+		int id = 0;
+		final List<List<? extends MdlxGenericObject>> nodes = Arrays.asList(parser.getLights(), parser.getHelpers(),
+				parser.getAttachments(), parser.getParticleEmitters(), parser.getParticleEmitters2(),
+				parser.getParticleEmittersPopcorn(), parser.getRibbonEmitters(), parser.getEventObjects(),
+				parser.getCollisionShapes());
+		for (final List<? extends MdlxGenericObject> kind : nodes) {
+			for (final MdlxGenericObject node : kind) {
+				id = Math.max(id, node.getObjectId() + 1);
+			}
+		}
+		final MdlxBone bone = new MdlxBone();
+		bone.setName("root");
+		bone.setObjectId(id);
+		parser.getBones().add(bone);
 	}
 
 	private static int maxObjectId(final List<GenericObject> objects) {
