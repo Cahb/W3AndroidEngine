@@ -44,8 +44,27 @@ class ShownBoardsTest {
 		board.setRowCount(rows);
 		board.setColumnCount(columns);
 		board.setDisplayed(true);
+		board.setMinimized(false);
 		this.stage.simulation.setShownMultiboard(board);
 		return board;
+	}
+
+	/** A script that never says how its board is shown gets the title only, as in the original game. */
+	@Test
+	void aBoardNoScriptOpenedShowsItsTitleOnly() {
+		final CMultiboard board = new CMultiboard();
+		board.setRowCount(1);
+		board.setColumnCount(1);
+		board.setItemsValue("text");
+		board.setDisplayed(true);
+		this.stage.simulation.setShownMultiboard(board);
+		this.stage.frame();
+		assertTrue(board.isDrawnMinimized());
+		assertTrue(this.stage.root.getFrameByName("SmashMultiboardCell0", 0) == null);
+		board.setMinimized(false);
+		this.stage.frame();
+		assertFalse(board.isDrawnMinimized());
+		assertTrue(this.stage.root.getFrameByName("SmashMultiboardCell0", 0) != null);
 	}
 
 	private String text(final String name) {

@@ -215,6 +215,9 @@ class BoardNativesTest {
 				.getFrameByName("MultiboardMinimizeButton", 0)).onClick(0);
 		this.stage.frame();
 		assertEquals(version, this.board.getVersion());
+		// measured on 1.29: a board just displayed reads as minimized until a script says otherwise
+		assertEquals(StagedNatives.value(true).toString(), this.natives.read("IsMultiboardMinimized", this.board));
+		call("MultiboardMinimize", this.board, false);
 		assertEquals(StagedNatives.value(false).toString(), this.natives.read("IsMultiboardMinimized", this.board));
 	}
 
@@ -251,6 +254,7 @@ class BoardNativesTest {
 	@Test
 	void rowsFarBelowTheScreenAndEmptyCellsGetNoFrames() {
 		call("MultiboardDisplay", this.board, true);
+		call("MultiboardMinimize", this.board, false);
 		call("MultiboardSetColumnCount", this.board, 3);
 		call("MultiboardSetRowCount", this.board, 5000);
 		this.stage.frame();

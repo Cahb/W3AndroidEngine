@@ -124,7 +124,7 @@ final class ScriptObjectNatives {
 		add("IsMultiboardDisplayed", boardGetter(board -> BooleanJassValue.of(board.isDisplayed()),
 				BooleanJassValue.FALSE));
 		add("MultiboardMinimize", boardSetter((board, arguments) -> board.setMinimized(bool(arguments, 1))));
-		add("IsMultiboardMinimized", boardGetter(board -> BooleanJassValue.of(board.isMinimized()),
+		add("IsMultiboardMinimized", boardGetter(board -> BooleanJassValue.of(board.isDrawnMinimized()),
 				BooleanJassValue.FALSE));
 		add("MultiboardClear", boardSetter((board, arguments) -> board.clear()));
 		add("MultiboardSetTitleText", boardSetter((board, arguments) -> {
