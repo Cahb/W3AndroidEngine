@@ -245,6 +245,7 @@ final class CUnitTypes {
 				self.abilities.add(persisted);
 			}
 		}
+		changeGround(self, game, previousUnitType);
 		game.getWorldCollision().addUnit(self);
 		for (final CAbility ability : persistedAbilities) {
 			ability.onSetUnitType(game, self);
@@ -297,6 +298,18 @@ final class CUnitTypes {
 			if (!belongsToForm(removed)) {
 				self.endChannelOf(game, removed);
 			}
+		}
+	}
+
+	/**
+	 * Measured on 1.29: a building that becomes another type (by Chaos) blocks the ground of the new type from then on; a
+	 * trap that turned into a net of blocked ground keeps in who stands in its open middle, and others out.
+	 */
+	private static void changeGround(final CUnit self, final CSimulation game, final CUnitType previousType) {
+		if ((self.placement.pathingInstance != null)
+				&& (previousType.getBuildingPathingPixelMap() != self.unitType.getBuildingPathingPixelMap())) {
+			self.killPathingInstance();
+			self.regeneratePathingInstance(game, self.unitType.getBuildingPathingPixelMap());
 		}
 	}
 
