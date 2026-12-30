@@ -51,4 +51,16 @@ class ItemSpellsTest {
 		assertTrue(hero.getLife() >= 250, "life " + hero.getLife());
 		game.close();
 	}
+
+	@Test
+	void theSpellNeedsNoResearch() throws IOException {
+		final ContinuedGame game = new ContinuedGame(new Staffs());
+		final CUnit hero = heroWith(game, "Xnet");
+		final CUnit enemy = game.place("Xh02", 1, 900, 600);
+		game.game.getDefaultPlayerUnitOrderExecutor(0).issueTargetOrder(hero.getHandleId(),
+				hero.getInventoryData().getHandleId(), OrderIds.itemuse00, enemy.getHandleId(), false);
+		game.playTo(game.game.getGameTurnTick() + 40);
+		assertTrue(enemy.isSnared(), "the net is on it");
+		game.close();
+	}
 }

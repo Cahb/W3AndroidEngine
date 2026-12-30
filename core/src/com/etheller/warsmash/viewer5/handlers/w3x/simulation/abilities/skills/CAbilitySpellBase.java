@@ -113,9 +113,14 @@ public abstract class CAbilitySpellBase extends AbstractGenericSingleIconNoSmart
 		}
 	}
 
+	/** What an item casts needs no research: a net from a staff is thrown by who never trains raiders. */
+	private boolean isItemSpell() {
+		return this.item != null;
+	}
+
 	@Override
 	public boolean isRequirementsMet(final CSimulation game, final CUnit unit) {
-		if (this.requirements != null) {
+		if ((this.requirements != null) && !isItemSpell()) {
 			final CPlayer player = game.getPlayer(unit.getPlayerIndex());
 			for (final CUnitTypeRequirement requirement : this.requirements) {
 				if (!player.isRequirementMet(requirement.getRequirement(), requirement.getRequiredLevel())) {
@@ -129,7 +134,7 @@ public abstract class CAbilitySpellBase extends AbstractGenericSingleIconNoSmart
 	@Override
 	public void checkRequirementsMet(final CSimulation game, final CUnit unit,
 			final AbilityActivationReceiver receiver) {
-		if (this.requirements != null) {
+		if ((this.requirements != null) && !isItemSpell()) {
 			final CPlayer player = game.getPlayer(unit.getPlayerIndex());
 			for (final CUnitTypeRequirement requirement : this.requirements) {
 				if (!player.isRequirementMet(requirement.getRequirement(), requirement.getRequiredLevel())) {
