@@ -4,6 +4,7 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.List;
 
+import com.badlogic.gdx.Gdx;
 import com.etheller.warsmash.viewer5.handlers.w3x.environment.PathingGrid;
 import com.etheller.warsmash.viewer5.handlers.w3x.environment.Terrain;
 import com.etheller.warsmash.viewer5.handlers.w3x.rendersim.RenderDoodad;
@@ -28,13 +29,25 @@ final class MapViewerFog {
 	private CPlayerFogOfWar lastFogOfWar;
 	private int version;
 	private int doodadFrames;
+	/** What the frames so far have left of a whole shade, between seen and grey and between grey and black. */
+	private float seenDue;
+	private float blackDue;
 
 	MapViewerFog(final War3MapViewer viewer) {
 		this.viewer = viewer;
 	}
 
 	void update() {
-		refresh(false);
+		final float part = Math.min(1, Gdx.graphics.getDeltaTime() / MapViewerVision.FOG_FADE_SECONDS);
+		final int grey = War3MapViewer.FOGGED_SHADE & 0xFF;
+		final int black = MapViewerVision.getFogShade(this.viewer, CFogState.MASKED.getMask()) & 0xFF;
+		this.seenDue += part * grey;
+		this.blackDue += part * (black - grey);
+		final int seenStep = (int) this.seenDue;
+		final int blackStep = (int) this.blackDue;
+		this.seenDue -= seenStep;
+		this.blackDue -= blackStep;
+		refresh(false, seenStep, blackStep);
 	}
 
 	/**
@@ -42,13 +55,13 @@ final class MapViewerFog {
 	 * now, so they match while the game is still paused.
 	 */
 	void settle() {
-		while (refresh(true)) {
+		while (refresh(true, 255, 255)) {
 			// each pass moves the drawn fog one fade step
 		}
 	}
 
 	/** @return whether the ground fog is still fading */
-	private boolean refresh(final boolean snap) {
+	private boolean refresh(final boolean snap, final int seenStep, final int blackStep) {
 		final CPlayerFogOfWar fogOfWar = this.viewer.getFogOfWar();
 		final ByteBuffer source = fogOfWar.getFogOfWarBuffer().duplicate();
 		source.clear();
@@ -70,7 +83,8 @@ final class MapViewerFog {
 			this.lastFogOfWar = fogOfWar;
 			this.version++;
 		}
-		final boolean fogChanged = this.viewer.terrain.uploadFogOfWar(this.states, this.shadeByCell, this.version);
+		final boolean fogChanged = this.viewer.terrain.uploadFogOfWar(this.states, this.shadeByCell, this.version,
+				seenStep, blackStep);
 		this.viewer.terrain.updateShownBlight();
 		// Doodads take their shade from the ground's fog map as they are drawn; their fog state, which stops the
 		// animation of some, only needs the step while the ground fog changes, and every so often anyway.
@@ -81,6 +95,7 @@ final class MapViewerFog {
 	}
 
 	private void updateDoodads(final CPlayerFogOfWar fogOfWar) {
+		this.viewer.terrain.updateWaveFog(this.states, fogOfWar.getWidth(), this.stateByCell);
 		final List<RenderDoodad> doodads = this.viewer.decals;
 		final int doodadCount = doodads.size();
 		if (doodadCount == 0) {

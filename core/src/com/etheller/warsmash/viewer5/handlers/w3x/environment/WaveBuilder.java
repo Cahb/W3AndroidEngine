@@ -1,6 +1,8 @@
 package com.etheller.warsmash.viewer5.handlers.w3x.environment;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import com.badlogic.gdx.math.Quaternion;
@@ -12,6 +14,7 @@ import com.etheller.warsmash.units.Element;
 import com.etheller.warsmash.util.RenderMathUtils;
 import com.etheller.warsmash.viewer5.handlers.mdx.MdxComplexInstance;
 import com.etheller.warsmash.viewer5.handlers.mdx.MdxModel;
+import com.etheller.warsmash.viewer5.handlers.w3x.simulation.trigger.enumtypes.CFogState;
 import com.etheller.warsmash.viewer5.handlers.w3x.War3MapViewer;
 
 public class WaveBuilder {
@@ -29,6 +32,9 @@ public class WaveBuilder {
 	private final Map<String, MdxModel> models;
 	private final char tileset;
 	private final War3MapW3i w3iFile;
+	/** The waves that start only where the player has sight. */
+	private final List<MdxComplexInstance> sightedWaves = new ArrayList<>();
+	private boolean inFog;
 
 	public WaveBuilder(final int[] mapSize, final DataTable waterTable, final War3MapViewer viewer,
 			final RenderCorners corners, final float[] centerOffset, final float waterHeightOffset,
@@ -62,6 +68,7 @@ public class WaveBuilder {
 		final String insideCorner = waterRow.getField("shoreDir") + "\\" + waterRow.getField("shoreICFile") + "\\"
 				+ waterRow.getField("shoreICFile") + "0.mdx";
 
+		this.inFog = waterRow.getFieldValue("shoreInFog") != 0;
 		this.locations = new float[3];
 
 		for (int y = 0; y < (rows - 1); ++y) {
@@ -120,6 +127,27 @@ public class WaveBuilder {
 		instance.setLocalRotation(new Quaternion().setFromAxisRad(RenderMathUtils.VEC3_UNIT_Z, (float) rotation));
 		instance.setScene(this.viewer.worldScene);
 		this.viewer.standOnRepeat(instance);
+		if (!this.inFog) {
+			this.sightedWaves.add(instance);
+		}
+	}
+
+	/**
+	 * Measured on 1.29: with shoreInFog 0 (every tileset but Outland) no wave starts in the fog or on ground never seen,
+	 * and one that rolls when the fog closes rolls on to its end, as bright as before.
+	 *
+	 * @param states      the cells of the fog of war, rows of fogWidth
+	 * @param stateByCell the fog state each cell value stands for
+	 */
+	public void updateFog(final byte[] states, final int fogWidth, final PathingGrid pathingGrid,
+			final CFogState[] stateByCell) {
+		for (int i = 0, n = this.sightedWaves.size(); i < n; i++) {
+			final MdxComplexInstance wave = this.sightedWaves.get(i);
+			final int cell = (pathingGrid.getFogOfWarIndexY(wave.localLocation.y) * fogWidth)
+					+ pathingGrid.getFogOfWarIndexX(wave.localLocation.x);
+			wave.emittersPaused = (cell >= 0) && (cell < states.length)
+					&& (stateByCell[states[cell] & 0xFF] != CFogState.VISIBLE);
+		}
 	}
 
 	private static double rotation(final int a, final int b, final int c) {

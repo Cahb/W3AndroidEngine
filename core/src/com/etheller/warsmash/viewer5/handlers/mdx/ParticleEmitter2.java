@@ -73,7 +73,7 @@ public class ParticleEmitter2 extends MdxEmitter<MdxComplexInstance, ParticleEmi
 		final float dt = frameSeconds(frameTime);
 		final MdxComplexInstance instance = this.instance;
 
-		if (instance.allowParticleSpawn) {
+		if (instance.allowParticleSpawn && !instance.emittersPaused) {
 			if (this.birthSource != null) {
 				this.currentEmission += this.birthSource.births(dt);
 				return;

@@ -81,6 +81,8 @@ public class MdxComplexInstance extends ModelInstance implements SceneUpdateWork
 	// Particles do not spawn when the sequence is -1, or when the sequence finished
 	// and it's not repeating
 	public boolean allowParticleSpawn = false;
+	/** Its particle emitters start nothing new for now, while what they sent out lives on. */
+	public boolean emittersPaused = false;
 	/** Whether an emitter of models made it, or it is attached to such a one: its own emitters of models emit nothing. */
 	public boolean emitted = false;
 	// If forced is true, everything will update regardless of variancy.

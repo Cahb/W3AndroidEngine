@@ -382,14 +382,10 @@ public class TerrainShaders {
 					"uniform vec4 deep_color_min;\r\n" + //
 					"uniform vec4 deep_color_max;\r\n" + //
 					"uniform float water_offset;\r\n" + //
+					"uniform float u_objectFog;\r\n" + //
 					"uniform sampler2D lightTexture;\r\n" + //
 					"uniform float lightCount;\r\n" + //
 					"uniform float lightTextureHeight;\r\n" + //
-					"uniform sampler2D fogOfWarMap;\r\n" + //
-					"uniform float u_objectFog;\r\n" + //
-					// The colour objects have in fog and under the mask, and the value of the fog map that stands for each.
-					"uniform vec4 u_foggedObject;\r\n" + //
-					"uniform vec4 u_maskedObject;\r\n" + //
 					"\r\n" + //
 					"out vec2 UV;\r\n" + //
 					"out vec4 vertexColor;\r\n" + //
@@ -439,13 +435,6 @@ public class TerrainShaders {
 					+ "\r\n" + //
 					// The Classic water takes light above full, limited only once it is on the water's colour.
 					"        shadeColor = u_objectFog > 0.5 ? max(lightFactor, 0.0) : clamp(lightFactor, 0.0, 1.0);\r\n" + //
-					"        if (u_objectFog > 0.5) {\r\n" + //
-					"          float shade = texelFetch(fogOfWarMap, pos, 0).r;\r\n" + //
-					"          shadeColor *= shade <= u_foggedObject.a\r\n" + //
-					"            ? mix(vec3(1.0), u_foggedObject.rgb, shade / u_foggedObject.a)\r\n" + //
-					"            : mix(u_foggedObject.rgb, u_maskedObject.rgb, (shade - u_foggedObject.a) / (u_maskedObject.a - u_foggedObject.a));\r\n"
-					+ //
-					"        }\r\n" + //
 					"        v_suv = (vPosition + vec2(pos)) / vec2(size);\r\n" + //
 					"        v_clip = gl_Position.xyw;\r\n" + //
 					" }";
@@ -470,6 +459,9 @@ public class TerrainShaders {
 				"\r\n" + //
 				"uniform int current_texture;\r\n" + //
 				"uniform float u_objectFog;\r\n" + //
+				// The colour objects have in fog and under the mask, and the value of the fog map that stands for each.
+				"uniform vec4 u_foggedObject;\r\n" + //
+				"uniform vec4 u_maskedObject;\r\n" + //
 				"uniform vec4 mapBounds;\r\n" + //
 				// 0 while a script has the boundary off (every cinematic does): the sea outside the playable area shows.
 				"uniform float u_worldFogBoundary;\r\n" + //
@@ -502,7 +494,20 @@ public class TerrainShaders {
 				"   vec2 d2 = min(position - mapBounds.xy, mapBounds.zw - position);\r\n" + //
 				"   float d1 = max(clamp(min(d2.x, d2.y) / 64.0 + 1.0, 0.0, 1.0), 1.0 - u_worldFogBoundary);\r\n" + //
 				"   float fogOfWarData = u_objectFog > 0.5 ? 0.0 : softFog(fogOfWarMap, v_suv);\r\n" + //
-				"	color = texture(water_textures, vec3(UV, current_texture)) * vec4(min(vertexColor.rgb * shadeColor, 1.0) * d1 * (1.0 - fogOfWarData), vertexColor.a);\r\n"
+				// The shade of the fog is worked out for every pixel: one value per tile drew hard square edges.
+				"   vec3 fogTint = vec3(1.0 - fogOfWarData);\r\n" + //
+				"   vec3 lit = min(vertexColor.rgb * shadeColor, 1.0);\r\n" + //
+				"   if (u_objectFog > 0.5) {\r\n" + //
+				"     float shade = softFog(fogOfWarMap, v_suv);\r\n" + //
+				"     fogTint = shade <= u_foggedObject.a\r\n" + //
+				"       ? mix(vec3(1.0), u_foggedObject.rgb, shade / u_foggedObject.a)\r\n" + //
+				"       : mix(u_foggedObject.rgb, u_maskedObject.rgb, (shade - u_foggedObject.a) / (u_maskedObject.a - u_foggedObject.a));\r\n"
+				+ //
+				"     lit = min(vertexColor.rgb * shadeColor * fogTint, 1.0);\r\n" + //
+				"   } else {\r\n" + //
+				"     lit *= fogTint;\r\n" + //
+				"   }\r\n" + //
+				"	color = texture(water_textures, vec3(UV, current_texture)) * vec4(lit * d1, vertexColor.a);\r\n"
 				+ //
 				"   if (u_hdWater > 0.5) {\r\n" + //
 				"     float ripple = dot(texture(water_textures, vec3(UV, current_texture)).rgb, vec3(1.0 / 3.0)) / RIPPLE_MEAN;\r\n"

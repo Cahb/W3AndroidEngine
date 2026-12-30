@@ -3973,8 +3973,9 @@ public class War3MapViewer extends AbstractMdxModelViewer implements MdxAssetLoa
 		return this.observerFogOfWar != null;
 	}
 
-	public static byte fadeLineOfSightColor(final byte lastFogStateColor, final byte state) {
-		return MapViewerVision.fadeLineOfSightColor(lastFogStateColor, state);
+	public static byte fadeLineOfSightColor(final byte lastFogStateColor, final byte state, final int seenStep,
+			final int blackStep) {
+		return MapViewerVision.fadeLineOfSightColor(lastFogStateColor, state, seenStep, blackStep);
 	}
 
 	private MdxModel emptyModel;
