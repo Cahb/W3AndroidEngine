@@ -1777,7 +1777,7 @@ public class War3MapViewer extends AbstractMdxModelViewer implements MdxAssetLoa
 				}
 			}
 			this.weatherSquares.update(this, this.weatherEffects);
-			MapViewerUpdate.updateStackedSounds(this);
+			MapViewerUpdate.updateStackedSounds(this, rawDeltaTime);
 			MapViewerUpdate.updateUnitIndicators(this, deltaTime);
 			this.scriptUbersplats.removeIf(splat -> !splat.update());
 			this.trackables.update(this, deltaTime);
