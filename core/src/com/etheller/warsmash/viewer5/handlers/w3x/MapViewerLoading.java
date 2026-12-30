@@ -218,7 +218,10 @@ final class MapViewerLoading {
 	}
 
 	static void loadSounds(final War3MapViewer viewer) {
-		viewer.uiSounds = new KeyedSounds(viewer.uiSoundsTable, viewer.mapMpq);
+		// The sound of a map's own ability may be any label of the game: the guns of Jungle Trolls fire with the
+		// Rifleman's shot (AnimSounds), other abilities there have a chop or a unit's voice.
+		viewer.uiSounds = new KeyedSounds(viewer.uiSoundsTable, viewer.mapMpq, viewer.animSoundsTable,
+				viewer.unitCombatSoundsTable, viewer.unitAckSoundsTable);
 	}
 
 	/**
